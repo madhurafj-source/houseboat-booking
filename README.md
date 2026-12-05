@@ -69,6 +69,29 @@ This lets the admin create staff and agent logins and reset passwords from the T
 
 If the Team tab says adding logins is not switched on, the function name is wrong or it is not deployed.
 
+## Turn on the guest website (online booking and payment)
+
+The guest website is the home page of this repository (`index.html`). Your office site stays at `/admin/`. Guests can see free dates and prices, book, and pay with Razorpay. Shikara, speed boat and tour package questions arrive in the **Enquiries** tab of the office site.
+
+1. In the Supabase SQL Editor, run `supabase/10_guest_site.sql` (New query, paste, Run). If you have not run `08` and `09` yet, run those first.
+2. Create a Razorpay account at razorpay.com. Start in **Test mode**. In the Razorpay dashboard go to Account & Settings, API keys, and generate a key. You get a Key ID (starts `rzp_test_`) and a Key Secret.
+3. In Supabase open Edge Functions, **Secrets**, and add three secrets:
+   - `RAZORPAY_KEY_ID`: the Key ID
+   - `RAZORPAY_KEY_SECRET`: the Key Secret
+   - `RAZORPAY_WEBHOOK_SECRET`: any long random text you make up (you will paste the same text into Razorpay in step 6)
+4. Open Edge Functions, Deploy a new function, Via Editor. Paste everything from `supabase/functions/guest-api/index.ts` and Deploy. Turn off the Verify JWT toggle in the function's Details tab, because guests are not signed in.
+5. Supabase may give the function a random name (for example `hyper-responder-2`). Open `config.js` in GitHub, click the pencil, and set `GUEST_FUNCTION` to the exact name. Commit the change.
+6. In Razorpay go to Account & Settings, Webhooks, Add new webhook. The URL is `https://YOUR-PROJECT.supabase.co/functions/v1/YOUR-FUNCTION-NAME`. Use the secret from step 3 and tick `payment.captured` and `order.paid`. The webhook confirms a booking even if the guest closes the page after paying.
+7. Make a test booking on the website with Razorpay's test card or UPI (Razorpay shows test details in the payment window). Check it appears in **Bookings** in the office site as "Customer, online".
+8. Before real guests: read the Cancellation, Terms and Privacy pages (`js/data.js`), complete Razorpay's business verification, switch the Razorpay keys to **Live** (new Key ID and Secret in the Supabase secrets and a new live webhook), and add boat photos in the office site (Boats).
+
+Notes:
+- A boat is held for up to 30 minutes while the guest pays. Unpaid holds release themselves.
+- If a guest pays after the hold ended and the boat was booked by someone else, the booking is not confirmed and a note "PAYMENT RECEIVED BUT BOOKING NOT CONFIRMED" is added to it (Bookings, Notes). Refund that guest from the Razorpay dashboard.
+- Refunds and cancellations are still handled by hand.
+- Phone numbers, address, FAQ, packages and the travel guide articles are in `js/data.js`. Edit them in GitHub (pencil icon).
+- To use your own domain (mytripboathouse.com) with this site, set it in the repository Settings, Pages, Custom domain. Do this only when you are ready to replace your old website.
+
 ## Updating an existing database
 
 If you set up the database before an update was added, run the update file once in Supabase (SQL Editor, New query, paste, Run). Your bookings are kept.
@@ -78,6 +101,7 @@ If you set up the database before an update was added, run the update file once 
 - `supabase/07_user_management.sql`: lets the Team tab add logins (see "Turn on adding logins").
 - `supabase/08_agent_mrp.sql`: agents see the customer price (MRP) next to their agent price. Bookings remember both.
 - `supabase/09_checkin_notes.sql`: check-in and check-out buttons, and office notes on each booking.
+- `supabase/10_guest_site.sql`: the guest website (online booking, Razorpay payment, enquiries). See "Turn on the guest website".
 
 ## Notes
 

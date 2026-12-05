@@ -99,10 +99,11 @@ const STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisga
 const UTS = ['Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry'];
 
 let loginNote = '';
+let newEnq = 0;
 let sb, me = null, boats = [], settings = null, tab = 'cal';
 const NAV = {
-  admin: [['cal','Calendar'],['new','New booking'],['bk','Bookings'],['boats','Boats'],['prices','Prices'],['rules','Seasons & settings'],['team','Team'],['rep','Reports']],
-  staff: [['cal','Calendar'],['new','New booking'],['bk','Bookings']],
+  admin: [['cal','Calendar'],['new','New booking'],['bk','Bookings'],['enq','Enquiries'],['boats','Boats'],['prices','Prices'],['rules','Seasons & settings'],['team','Team'],['rep','Reports']],
+  staff: [['cal','Calendar'],['new','New booking'],['bk','Bookings'],['enq','Enquiries']],
   agent: [['cal','Calendar'],['new','New booking'],['bk','My bookings']]
 };
 const isStaff = () => me && (me.role === 'admin' || me.role === 'staff');
@@ -190,9 +191,10 @@ async function loadBase() {
 }
 async function show(t, arg) {
   tab = t; hideTip();
-  $('#nav').innerHTML = NAV[me.role].map(x => `<button class="${x[0] === tab ? 'on' : ''}" ${x[0] === tab ? 'aria-current="page"' : ''} onclick="run(show,'${x[0]}')">${x[1]}</button>`).join('');
+  if (isStaff()) { try { const r = await sb.from('enquiries').select('id', {count: 'exact', head: true}).eq('status', 'new'); newEnq = r.count || 0; } catch (e) { /* ignore */ } }
+  $('#nav').innerHTML = NAV[me.role].map(x => `<button class="${x[0] === tab ? 'on' : ''}" ${x[0] === tab ? 'aria-current="page"' : ''} onclick="run(show,'${x[0]}')">${x[1]}${x[0] === 'enq' && newEnq ? ` <span class="badge warn">${newEnq} new</span>` : ''}</button>`).join('');
   setMain('<p class="mut">Loading…</p>');
-  const views = {cal: vCal, 'new': vNew, bk: vBookings, boats: vBoats, prices: vPrices, rules: vRules, team: vTeam, rep: vReports};
+  const views = {cal: vCal, 'new': vNew, bk: vBookings, boats: vBoats, prices: vPrices, rules: vRules, team: vTeam, rep: vReports, enq: vEnq};
   try { await views[t](arg); } catch (e) { setMain(`<div class="msg" role="alert">${esc(niceErr(e.message))}</div>`); }
 }
 
@@ -598,7 +600,7 @@ async function delDate(d) { await q(sb.from('date_overrides').delete().eq('on_da
 
 /* ---------- team (admin) ---------- */
 async function callUsers(body) {
-  const {data, error} = await sb.functions.invoke('hyper-responder', {body});
+  const {data, error} = await sb.functions.invoke(APP_CONFIG.USERS_FUNCTION || 'hyper-responder', {body});
   if (error) {
     let msg = '';
     const res = error.context;
@@ -615,6 +617,29 @@ function genPassword() {
   return out;
 }
 function genInto(id) { document.getElementById(id).value = genPassword(); }
+let enqFilter = 'open', enqRows = [];
+const ENQ_KIND = {houseboat: 'Houseboat', shikara: 'Shikara ride', speedboat: 'Speed boat', package: 'Tour package', general: 'General message'};
+async function vEnq() {
+  let qy = sb.from('enquiries').select('*').order('created_at', {ascending: false}).limit(300);
+  if (enqFilter === 'open') qy = qy.in('status', ['new', 'contacted']);
+  if (enqFilter === 'new') qy = qy.eq('status', 'new');
+  enqRows = await q(qy);
+  const when = t => new Date(t).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
+  const rows = enqRows.map(x => {
+    const acts = [];
+    if (x.status === 'new') acts.push(`<button class="btn sm" onclick="run(setEnq,${x.id},'contacted')">Mark contacted</button>`);
+    if (x.status !== 'closed') acts.push(`<button class="btn sm ghost" onclick="run(setEnq,${x.id},'closed')">Close</button>`);
+    else acts.push(`<button class="btn sm ghost" onclick="run(setEnq,${x.id},'new')">Reopen</button>`);
+    return `<tr><td>${when(x.created_at)}</td><td>${esc(ENQ_KIND[x.kind] || x.kind)}${x.subject && x.subject !== ENQ_KIND[x.kind] ? '<br><small>' + esc(x.subject) + '</small>' : ''}</td>
+      <td>${esc(x.name)}<br><small><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>${x.email ? ' · ' + esc(x.email) : ''}</small></td>
+      <td>${x.travel_date ? fmt(x.travel_date) : '–'}${x.guests ? '<br><small>' + x.guests + ' guests</small>' : ''}</td><td>${esc(x.message || '')}</td>
+      <td><span class="badge ${x.status === 'new' ? 'warn' : x.status === 'contacted' ? 'hold' : 'ok'}">${x.status === 'new' ? 'New' : x.status === 'contacted' ? 'Contacted' : 'Closed'}</span>${x.handled_by ? '<br><small>' + esc(x.handled_by) + '</small>' : ''}</td><td>${acts.join(' ')}</td></tr>`;
+  }).join('');
+  setMain(`<h2>Enquiries</h2><div class="card"><div class="row"><div><label for="eq_f">Show</label><select id="eq_f" onchange="enqFilter=this.value;run(show,'enq')">${opt('open', 'New and contacted', enqFilter)}${opt('new', 'New only', enqFilter)}${opt('all', 'Everything', enqFilter)}</select></div></div>
+    <p class="mut">Questions sent from the website: shikara, speed boat, tour packages and general messages. Call the guest, then mark it contacted.</p></div>
+    <div class="card wrap">${enqRows.length ? `<table><thead><tr><th>Received</th><th>About</th><th>Guest</th><th>Travel</th><th>Message</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="mut">No enquiries here.</p>'}</div>`);
+}
+async function setEnq(id, st) { await q(sb.rpc('set_enquiry_status', {p_id: id, p_status: st})); toast('Saved.'); await show('enq'); }
 async function vTeam() {
   const ps = await q(sb.from('profiles').select('*').order('created_at'));
   setMain(`<h2>Team</h2><div class="card"><h3>Add a staff member or agent</h3>

@@ -2,138 +2,45 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>My Trip House Boat – Booking Prototype</title>
-<style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
---bg:#f3f1e8;--card:#fffdf7;--ink:#17302b;--mut:#5d6f69;--line:#d9d6c6;--acc:#0f5c4d;--accink:#fff;--warn:#a4452c;--ok:#1f7a4d;--sky:#cfe3dc}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1d1a;--card:#172925;--ink:#e8efe9;--mut:#9db1aa;--line:#2b423c;--acc:#58c2a6;--accink:#06231c;--warn:#f08a6c;--ok:#6fd49c;--sky:#1d3a33}}
-html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif}
-h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:0 0 .4em;font-weight:700}
-header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 20px;background:var(--acc);color:var(--accink)}
-header h1{font-size:1.35rem;margin:0}
-header select{padding:6px 8px;border-radius:6px;border:0;font:inherit}
-nav{display:flex;gap:6px;padding:10px 20px;border-bottom:1px solid var(--line);overflow-x:auto}
-nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:20px;font:inherit;cursor:pointer;white-space:nowrap}
-nav button.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
-main{max-width:1000px;margin:0 auto;padding:20px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
-label{display:block;font-size:.88rem;color:var(--mut);margin:8px 0 2px}
-input,select,textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
-input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-.btn{background:var(--acc);color:var(--accink);border:0;padding:11px 18px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
-.btn.sm{padding:5px 10px;font-size:.85rem}.btn.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}.btn.red{background:var(--warn);color:#fff}
-.boat{height:120px;border-radius:8px;margin-bottom:10px;background:linear-gradient(var(--sky),#8fc1b3 60%,#3f8f7c 60%);position:relative;overflow:hidden}
-.boat svg{position:absolute;left:50%;bottom:34px;transform:translateX(-50%)}
-.tag{display:inline-block;font-size:.78rem;padding:2px 8px;border-radius:12px;background:var(--sky);color:var(--ink);margin-right:4px}
-.msg{padding:10px 12px;border-radius:8px;margin:10px 0}.msg.bad{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}.msg.good{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
-.total{font-family:Georgia,serif;font-size:1.6rem}
-.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:100px}
-small,.mut{color:var(--mut)}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Trip House Boat: houseboats in Alappuzha, Kerala</title>
+<meta name="description" content="Book a houseboat in Alappuzha. Overnight stays and day cruises, whole boat or a single room, with food included and live availability.">
+<meta name="theme-color" content="#0e2f33">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e2f33'/%3E%3Cpath d='M10 40h44l-6 9H16z' fill='%23b9822f'/%3E%3Cpath d='M14 38c4-14 32-14 36 0z' fill='%23f8fbf9'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-<header><h1>My Trip House Boat</h1><div>Demo login: <select id="role" onchange="role=this.value;tab='book';draw()"><option value="guest">Guest (website)</option><option value="agent">Agent – Ravi</option><option value="staff">Staff – Anil</option><option value="admin">Admin</option></select></div></header>
-<nav id="nav"></nav>
-<main id="app"></main>
-<script>
-const KEY='hb_proto_v1';
-const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
-const iso=d=>d.toISOString().slice(0,10);
-function mkPrices(r0,ac){const p={full:{room:{non:r0},boat:{}},day:{room:{non:Math.round(r0*.55)},boat:{}}};return p}
-function seedBoat(id,name,rooms,ac,r0){const o=(t,k)=>Math.round(r0*k);const p={full:{room:{non:r0,ac:ac?Math.round(r0*1.5):0},boat:{non:Math.round(r0*rooms*.85),ac:ac?Math.round(r0*rooms*1.3):0}},day:{room:{non:o(0,.55),ac:ac?o(0,.85):0},boat:{non:Math.round(r0*rooms*.5),ac:ac?Math.round(r0*rooms*.75):0}}};return{id,name,rooms,ac,p}}
-function seed(){return{n:1,adv:50,agentDisc:15,wk:20,seasons:[{label:'Peak season',from:'2026-12-15',to:'2027-01-15',pct:50}],dates:[{d:'2026-12-31',pct:80}],
-boats:[seedBoat(1,'Vijay',1,false,3500),seedBoat(2,'Hari',2,false,3200),seedBoat(3,'Trisha',3,true,3600),seedBoat(4,'Meera',5,true,3800),seedBoat(5,'Kaveri',8,false,3000)],bookings:[]}}
-let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S)S=seed();
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-let role='guest',tab='book',msg=null,pickBoat=1;
-const tmr=new Date();tmr.setDate(tmr.getDate()+1);
-let f={date:iso(tmr),boatId:1,type:'full',scope:'boat',room:1,ac:false,guests:2,veg:'veg',decor:'none',pay:'full',name:'',phone:'',note:''};
-const WHO={guest:'Online guest',agent:'Agent: Ravi',staff:'Staff: Anil',admin:'Admin'};
-const boatOf=id=>S.boats.find(b=>b.id==id);
-function avail(b,date){const bk=S.bookings.filter(x=>x.boatId==b.id&&x.date==date&&x.status!='cancelled');const wholeTaken=bk.some(x=>x.scope=='boat');const taken=new Set(bk.filter(x=>x.scope=='room').map(x=>x.room));
-const free=[];for(let i=1;i<=b.rooms;i++)if(!wholeTaken&&!taken.has(i))free.push(i);return{free,whole:!wholeTaken&&taken.size==0}}
-function price(b,type,scope,ac,date,agent){const base=b.p[type][scope][ac?'ac':'non'];if(!base)return 0;let pct=0;const d=new Date(date+'T00:00:00').getDay();if(d==0||d==6)pct=S.wk;
-const se=S.seasons.find(s=>date>=s.from&&date<=s.to);if(se)pct=se.pct;const ov=S.dates.find(x=>x.d==date);if(ov)pct=ov.pct;
-let p=base*(1+pct/100);if(agent)p*=1-S.agentDisc/100;return Math.round(p)}
-function fix(){const b=boatOf(f.boatId)||S.boats[0];f.boatId=b.id;if(b.rooms==1)f.scope='boat';if(!b.ac)f.ac=false;const a=avail(b,f.date);if(f.scope=='room'&&!a.free.includes(+f.room))f.room=a.free[0]||1;return{b,a}}
-const nights=()=>{};
-function draw(){
-const tabs=[['book','Book a boat']];if(role!='guest')tabs.push(['list',role=='agent'?'My bookings':'All bookings']);if(role=='admin')tabs.push(['boats','Boats & rooms'],['prices','Prices'],['rules','Seasons & settings']);
-if(!tabs.find(t=>t[0]==tab))tab='book';
-$('#nav').innerHTML=tabs.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';msg=null;draw()">${t[1]}</button>`).join('');
-$('#app').innerHTML=({book:bookV,list:listV,boats:boatsV,prices:pricesV,rules:rulesV})[tab]();}
-const boatArt=`<svg width="150" height="60" viewBox="0 0 150 60" aria-hidden="true"><path d="M5 40h140l-14 16H20z" fill="#5a3a22"/><path d="M22 40V22q0-8 8-8h90q8 0 8 8v18z" fill="#e9d8a8"/><rect x="34" y="24" width="14" height="10" fill="#7fb7c6"/><rect x="58" y="24" width="14" height="10" fill="#7fb7c6"/><rect x="82" y="24" width="14" height="10" fill="#7fb7c6"/><path d="M18 14q57-22 114 0" stroke="#2f6b4a" stroke-width="5" fill="none"/></svg>`;
-function bookV(){const{b,a}=fix();const ag=role=='agent';const p=a&&price(b,f.type,f.scope,f.ac,f.date,ag);
-const canWhole=a.whole,canRoom=a.free.length>0;
-const opts=S.boats.map(x=>`<option value="${x.id}" ${x.id==b.id?'selected':''}>${esc(x.name)} (${x.rooms} room${x.rooms>1?'s':''}${x.ac?', AC available':''})</option>`).join('');
-let ok=true,issue='';
-if(f.scope=='boat'&&!canWhole){ok=false;issue=a.free.length<b.rooms&&a.free.length>0||(!a.whole&&a.free.length>0)?'Entire boat is not available on this date because a room is already booked.':'This boat is fully booked on this date.'}
-if(f.scope=='room'&&!canRoom){ok=false;issue='No rooms are free on this date.'}
-if(ok&&!p){ok=false;issue='No price has been set for this option and date, so it cannot be booked.'}
-const adv=Math.round(p*S.adv/100);
-return `<div class="grid"><div><div class="card"><div class="boat">${boatArt}</div><h2>${esc(b.name)}</h2><span class="tag">${b.rooms} room${b.rooms>1?'s':''}</span>${b.ac?'<span class="tag">AC available</span>':'<span class="tag">Non-AC</span>'}<p class="mut">Food included. Check-in 11 AM. Full time check-out 9 AM next day, day cruise check-out 6 PM.</p><small>Photo is a placeholder. Real photos will be uploaded by the admin.</small></div></div>
-<div class="card"><h3>Your trip</h3>
-<label>Check-in date</label><input type="date" value="${f.date}" min="${iso(new Date())}" onchange="u('date',this.value)">
-<label>Boat</label><select onchange="u('boatId',+this.value)">${opts}</select>
-<label>Trip type</label><select onchange="u('type',this.value)"><option value="full" ${f.type=='full'?'selected':''}>Full time (11 AM to 9 AM next day)</option><option value="day" ${f.type=='day'?'selected':''}>Day cruise (11 AM to 6 PM)</option></select>
-${b.rooms>1?`<label>Book</label><select onchange="u('scope',this.value)"><option value="boat" ${f.scope=='boat'?'selected':''}>Entire boat ${canWhole?'':'(not available)'}</option><option value="room" ${f.scope=='room'?'selected':''}>Single room (${a.free.length} free)</option></select>`:''}
-${f.scope=='room'&&canRoom?`<label>Room</label><select onchange="u('room',+this.value)">${a.free.map(r=>`<option value="${r}" ${r==f.room?'selected':''}>Room ${r}</option>`).join('')}</select>`:''}
-${b.ac?`<label>Cooling</label><select onchange="u('ac',this.value=='ac')"><option value="non" ${!f.ac?'selected':''}>Non-AC</option><option value="ac" ${f.ac?'selected':''}>AC</option></select>`:''}
-</div>
-<div class="card"><h3>Guest details</h3>
-<label>Name</label><input value="${esc(f.name)}" oninput="f.name=this.value">
-<label>Phone</label><input type="tel" value="${esc(f.phone)}" oninput="f.phone=this.value">
-<div class="row"><div><label>Guests</label><input type="number" min="1" value="${f.guests}" oninput="f.guests=this.value"></div>
-<div><label>Food</label><select onchange="f.veg=this.value"><option value="veg" ${f.veg=='veg'?'selected':''}>Veg</option><option value="nonveg" ${f.veg=='nonveg'?'selected':''}>Non-veg</option></select></div></div>
-<label>Special decoration</label><select onchange="f.decor=this.value"><option value="none">None</option><option value="birthday" ${f.decor=='birthday'?'selected':''}>Birthday</option><option value="honeymoon" ${f.decor=='honeymoon'?'selected':''}>Honeymoon</option><option value="other" ${f.decor=='other'?'selected':''}>Other</option></select>
-<label>Notes</label><input value="${esc(f.note)}" oninput="f.note=this.value" placeholder="Anything we should know">
-</div>
-<div class="card"><h3>Price and payment</h3>
-${ok?`<div class="total">${money(p)}</div><small>${ag?'Agent rate applied. ':''}Price for ${f.date}, one night or one day.</small>
-<label>Payment</label><select onchange="u('pay',this.value)"><option value="full" ${f.pay=='full'?'selected':''}>Pay in full (${money(p)})</option><option value="adv" ${f.pay=='adv'?'selected':''}>Pay ${S.adv}% advance (${money(adv)}), balance ${money(p-adv)} at boarding</option>${role!='guest'?`<option value="none" ${f.pay=='none'?'selected':''}>Unpaid (hold only)</option>`:''}</select>
-<p><button class="btn" onclick="book()">${role=='guest'?'Pay and confirm (demo)':'Create booking'}</button></p>`:`<div class="msg bad">${issue}</div>`}
-${msg?`<div class="msg ${msg.t}">${msg.m}</div>`:''}
-</div></div>`}
-function u(k,v){f[k]=v;msg=null;draw()}
-function book(){const{b,a}=fix();const ag=role=='agent';
-if(!f.name.trim()||!/^[0-9+\s-]{8,}$/.test(f.phone)){msg={t:'bad',m:'Enter the guest name and a valid phone number.'};return draw()}
-const a2=avail(b,f.date);if(f.scope=='boat'?!a2.whole:!a2.free.includes(+f.room)){msg={t:'bad',m:'Someone just booked this. Pick another option.'};return draw()}
-const p=price(b,f.type,f.scope,f.ac,f.date,ag);if(!p)return;
-const paid=f.pay=='full'?p:f.pay=='adv'?Math.round(p*S.adv/100):0;
-const id='HB'+String(1000+S.n++);
-S.bookings.push({id,boatId:b.id,boat:b.name,scope:f.scope,room:f.scope=='room'?+f.room:null,type:f.type,ac:f.ac,date:f.date,name:f.name,phone:f.phone,guests:f.guests,veg:f.veg,decor:f.decor,note:f.note,total:p,paid,by:WHO[role],status:'confirmed'});
-save();msg={t:'good',m:`Booking ${id} confirmed. Try booking the same boat again for ${f.date} to see the blocking rule work.`};f.name='';f.phone='';f.note='';draw()}
-function listV(){let L=S.bookings.slice().reverse();if(role=='agent')L=L.filter(x=>x.by==WHO.agent);
-if(!L.length)return `<div class="card">No bookings yet. Create one in “Book a boat”.</div>`;const staff=role!='agent';
-return `<div class="card wrap"><table><tr><th>ID</th><th>Boat</th><th>What</th><th>Date</th><th>Guest</th><th>Food / décor</th><th>Total</th><th>Balance</th><th>Booked by</th>${staff?'<th></th>':''}</tr>${L.map(x=>`<tr style="${x.status=='cancelled'?'opacity:.5':''}"><td>${x.id}</td><td>${esc(x.boat)}</td><td>${x.scope=='boat'?'Entire boat':'Room '+x.room}, ${x.type=='full'?'full time':'day cruise'}${x.ac?', AC':''}</td><td>${x.date}</td><td>${esc(x.name)}<br><small>${esc(x.phone)}</small></td><td>${x.veg=='veg'?'Veg':'Non-veg'}, ${x.decor}</td><td>${money(x.total)}</td><td>${x.status=='cancelled'?'Cancelled':x.total-x.paid>0?money(x.total-x.paid)+(staff?` <button class="btn sm ghost" onclick="collect('${x.id}')">Collected</button>`:''):'Paid'}</td><td>${esc(x.by)}</td>${staff?`<td>${x.status!='cancelled'?`<button class="btn sm red" onclick="cancelB('${x.id}')">Cancel</button>`:''}</td>`:''}</tr>`).join('')}</table></div>`}
-function collect(id){const x=S.bookings.find(y=>y.id==id);x.paid=x.total;save();draw()}
-function cancelB(id){const x=S.bookings.find(y=>y.id==id);x.status='cancelled';save();draw()}
-function boatsV(){return `<div class="card"><h3>Add a boat</h3><div class="row"><div><label>Boat name</label><input id="nb"></div><div><label>Rooms (1 to 15)</label><input id="nr" type="number" min="1" max="15" value="2"></div><div><label>AC available</label><select id="na"><option value="0">No</option><option value="1">Yes (premium)</option></select></div><button class="btn" onclick="addBoat()">Add boat</button></div><small>New boats have no prices yet. Set them under Prices.</small></div>
-<div class="card wrap"><table><tr><th>Boat</th><th>Rooms</th><th>AC available</th></tr>${S.boats.map(b=>`<tr><td>${esc(b.name)}</td><td><input type="number" min="1" max="15" value="${b.rooms}" style="width:80px" onchange="setB(${b.id},'rooms',Math.min(15,Math.max(1,+this.value)))"></td><td><select onchange="setB(${b.id},'ac',this.value=='1')"><option value="0">No</option><option value="1" ${b.ac?'selected':''}>Yes</option></select></td></tr>`).join('')}</table></div>`}
-function addBoat(){const n=$('#nb').value.trim();if(!n)return;const r=Math.min(15,Math.max(1,+$('#nr').value||1));const id=Math.max(...S.boats.map(b=>b.id))+1;S.boats.push(seedBoat(id,n,r,$('#na').value=='1',0));save();draw()}
-function setB(id,k,v){boatOf(id)[k]=v;save();draw()}
-function pricesV(){const b=boatOf(pickBoat)||S.boats[0];const cell=(t,s,a)=>{const v=b.p[t][s][a];return `<input type="number" min="0" value="${v||0}" style="width:100px" onchange="setP(${b.id},'${t}','${s}','${a}',+this.value)">`};
-const rows=[['full','boat','Full time, entire boat'],['full','room','Full time, one room'],['day','boat','Day cruise, entire boat'],['day','room','Day cruise, one room']];
-return `<div class="card"><label>Boat</label><select onchange="pickBoat=+this.value;draw()">${S.boats.map(x=>`<option value="${x.id}" ${x.id==b.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
-<h3 style="margin-top:14px">Base prices (₹)</h3><p class="mut">Weekend, season and date rules in the next tab are added on top. A price of 0 means not for sale.</p><div class="wrap"><table><tr><th>Option</th><th>Non-AC</th>${b.ac?'<th>AC</th>':''}</tr>${rows.map(r=>`<tr><td>${r[2]}</td><td>${cell(r[0],r[1],'non')}</td>${b.ac?`<td>${cell(r[0],r[1],'ac')}</td>`:''}</tr>`).join('')}</table></div></div>`}
-function setP(id,t,s,a,v){boatOf(id).p[t][s][a]=v;save()}
-function rulesV(){return `<div class="card"><h3>Settings</h3><div class="row"><div><label>Advance payment %</label><input type="number" min="1" max="100" value="${S.adv}" onchange="S.adv=+this.value;save()"></div><div><label>Agent discount % off public price</label><input type="number" min="0" max="90" value="${S.agentDisc}" onchange="S.agentDisc=+this.value;save()"></div><div><label>Weekend (Sat, Sun) uplift %</label><input type="number" min="0" value="${S.wk}" onchange="S.wk=+this.value;save()"></div></div></div>
-<div class="card"><h3>Season rules</h3><p class="mut">Replaces the weekend uplift inside the date range.</p>${S.seasons.map((s,i)=>`<p>${esc(s.label)}: ${s.from} to ${s.to}, +${s.pct}% <button class="btn sm red" onclick="S.seasons.splice(${i},1);save();draw()">Remove</button></p>`).join('')||'<p class="mut">None</p>'}
-<div class="row"><div><label>Name</label><input id="sl"></div><div><label>From</label><input id="sf" type="date"></div><div><label>To</label><input id="st" type="date"></div><div><label>Uplift %</label><input id="sp" type="number" value="30"></div><button class="btn" onclick="addS()">Add season</button></div></div>
-<div class="card"><h3>Single-date overrides</h3><p class="mut">Festivals and special days. These win over seasons and weekends.</p>${S.dates.map((s,i)=>`<p>${s.d}: +${s.pct}% <button class="btn sm red" onclick="S.dates.splice(${i},1);save();draw()">Remove</button></p>`).join('')||'<p class="mut">None</p>'}
-<div class="row"><div><label>Date</label><input id="dd" type="date"></div><div><label>Uplift %</label><input id="dp" type="number" value="50"></div><button class="btn" onclick="addD()">Add date</button></div></div>
-<div class="card"><button class="btn red" onclick="if(confirm)resetAll()">Reset demo data</button></div>`}
-function addS(){const a=$('#sf').value,b=$('#st').value;if(!a||!b||b<a)return;S.seasons.push({label:$('#sl').value||'Season',from:a,to:b,pct:+$('#sp').value});save();draw()}
-function addD(){const d=$('#dd').value;if(!d)return;S.dates.push({d,pct:+$('#dp').value});save();draw()}
-function resetAll(){S=seed();save();draw()}
-draw();
-</script>
+<a class="skip" href="#app">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#/" aria-label="My Trip House Boat, home">
+      <svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 14h32l-4 5H5z" fill="#b9822f"/><path d="M4 12c3-10 23-10 26 0z" fill="#0e2f33"/></svg>
+      My Trip House Boat
+    </a>
+    <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="#/boats">Boats</a>
+      <a href="#/experiences">Experiences</a>
+      <a href="#/packages">Tour packages</a>
+      <a href="#/guide">Travel guide</a>
+      <a href="#/about">About</a>
+      <a href="#/contact">Contact</a>
+      <a href="#/my-booking">My booking</a>
+      <a class="btn sm" href="#/boats">Book a boat</a>
+    </nav>
+  </div>
+</header>
+<main id="app" tabindex="-1"><p class="loading">Loading...</p></main>
+<footer class="foot" id="foot"></footer>
+<a class="wa" id="wa" href="#" target="_blank" rel="noopener">WhatsApp us</a>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script src="js/data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="js/art.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>
