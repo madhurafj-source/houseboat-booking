@@ -62,7 +62,7 @@ This lets the admin create staff and agent logins and reset passwords from the T
 
 1. In Supabase, open the SQL Editor, New query, paste `supabase/07_user_management.sql`, Run. (Fresh installs that ran the latest `01_schema.sql` and `04_grants.sql` already have this, but running it again is harmless.)
 2. Open Edge Functions, Deploy a new function, Via Editor.
-3. Name it exactly `manage-users`.
+3. Supabase may give it a random name such as `hyper-responder`. Either is fine, but the name must match the one used in `admin/index.html` (search for `functions.invoke`). The site currently expects `hyper-responder`.
 4. Delete the sample code, paste in everything from `supabase/functions/manage-users/index.ts`, and Deploy.
 5. Open the function's Details tab and turn off "Verify JWT with legacy secret". The function checks for itself that the caller is a signed-in admin, so staff, agents and strangers are refused.
 6. In the office site, sign in as admin, open Team, and add someone. You will see their password once. Share it with them.

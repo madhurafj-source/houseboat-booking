@@ -551,7 +551,7 @@ async function delDate(d) { await q(sb.from('date_overrides').delete().eq('on_da
 
 /* ---------- team (admin) ---------- */
 async function callUsers(body) {
-  const {data, error} = await sb.functions.invoke('manage-users', {body});
+  const {data, error} = await sb.functions.invoke('hyper-responder', {body});
   if (error) {
     let msg = '';
     const res = error.context;
