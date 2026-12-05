@@ -77,6 +77,7 @@ If you set up the database before an update was added, run the update file once 
 - `supabase/06_calendar_prices.sql`: prices when you hover over the booking calendar.
 - `supabase/07_user_management.sql`: lets the Team tab add logins (see "Turn on adding logins").
 - `supabase/08_agent_mrp.sql`: agents see the customer price (MRP) next to their agent price. Bookings remember both.
+- `supabase/09_checkin_notes.sql`: check-in and check-out buttons, and office notes on each booking.
 
 ## Notes
 

@@ -41,6 +41,8 @@ table{border-collapse:collapse;width:100%;font-size:.9rem}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600;color:var(--mut);white-space:nowrap}
 .badge{display:inline-block;border-radius:4px;padding:1px 7px;font-size:.78rem;background:#dbe6e1}
+.badge.stay{background:#d6ecf3;color:#0b4254}
+.notes-l{list-style:none;padding:0;margin:8px 0;max-height:240px;overflow:auto}.notes-l li{border-bottom:1px solid #dbe6e1;padding:6px 0}
 .badge.agent{background:#d9e4f6;color:#1d3a6b}
 .pt{width:auto;margin:6px 0}.pt td.n{text-align:right;padding-left:24px}
 .badge.ok{background:#cfe8d9;color:#0f4a2c}.badge.warn{background:#f6d9d3;color:#7a2417}.badge.hold{background:#f3e3b5;color:#5c4210}
@@ -341,7 +343,8 @@ async function submitBooking() {
 }
 
 /* ---------- bookings list ---------- */
-let bkFilter = {from: null, to: '', status: 'live', search: ''}, bkRows = [];
+let bkFilter = {from: null, to: '', status: 'live', search: ''}, bkRows = [], noteMap = {};
+const stamp = t => new Date(t).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
 async function vBookings() {
   if (!bkFilter.from) bkFilter.from = todayIST();
   await loadBookings();
@@ -353,9 +356,16 @@ async function loadBookings() {
   if (F.to) qy = qy.lte('check_in', F.to);
   if (F.status === 'live') qy = qy.in('status', ['held', 'confirmed']);
   if (F.status === 'closed') qy = qy.in('status', ['cancelled', 'expired']);
+  if (F.status === 'stay') qy = qy.eq('status', 'confirmed').not('checked_in_at', 'is', null).is('checked_out_at', null);
+  if (F.status === 'arriving') qy = qy.eq('status', 'confirmed').is('checked_in_at', null);
   const s = F.search.replace(/[,()%*\\]/g, ' ').trim();
   if (s) qy = qy.or(`guest_name.ilike.%${s}%,phone.ilike.%${s}%,ref.ilike.%${s}%`);
   bkRows = await q(qy);
+  noteMap = {};
+  if (isStaff() && bkRows.length) {
+    const ns = await q(sb.from('booking_notes').select('*').in('booking_id', bkRows.map(x => x.id)).order('created_at'));
+    ns.forEach(n => (noteMap[n.booking_id] = noteMap[n.booking_id] || []).push(n));
+  }
   drawBookings();
 }
 function bkFilterApply() { bkFilter = {from: val('b_from'), to: val('b_to'), status: val('b_status'), search: val('b_search')}; return loadBookings(); }
@@ -369,7 +379,9 @@ function statusBadge(x) {
   if (x.status === 'cancelled') return '<span class="badge warn">Cancelled</span>';
   if (x.status === 'expired') return '<span class="badge">Hold expired</span>';
   if (x.status === 'held') return `<span class="badge hold">Held until ${new Date(x.hold_expires_at).toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit'})}</span>`;
-  return x.total - x.paid > 0 ? '<span class="badge hold">Balance due</span>' : '<span class="badge ok">Paid</span>';
+  const pay = x.total - x.paid > 0 ? '<span class="badge hold">Balance due</span>' : '<span class="badge ok">Paid</span>';
+  const stay = x.checked_out_at ? `<br><span class="badge">Checked out ${stamp(x.checked_out_at)}</span>` : x.checked_in_at ? `<br><span class="badge stay">Checked in ${stamp(x.checked_in_at)}</span>` : '';
+  return pay + stay;
 }
 function drawBookings() {
   const staff = isStaff();
@@ -377,13 +389,19 @@ function drawBookings() {
     const b = boatById(x.boat_id); const live = x.status === 'held' || x.status === 'confirmed';
     const acts = [];
     if (staff && live && x.total - x.paid > 0) acts.push(`<button class="btn sm" onclick="run(payDlg,${x.id})">Add payment</button>`);
+    if (staff && x.status === 'confirmed') {
+      if (!x.checked_in_at) acts.push(`<button class="btn sm" onclick="run(stay,${x.id},'checkin')">Check in</button>`);
+      else if (!x.checked_out_at) acts.push(`<button class="btn sm" onclick="run(stay,${x.id},'checkout')">Check out</button><button class="btn sm ghost" onclick="run(stay,${x.id},'undo_checkin')">Undo check-in</button>`);
+      else acts.push(`<button class="btn sm ghost" onclick="run(stay,${x.id},'undo_checkout')">Undo check-out</button>`);
+    }
+    if (staff) acts.push(`<button class="btn sm ghost" onclick="run(notesDlg,${x.id})">Notes${(noteMap[x.id] || []).length ? ' (' + noteMap[x.id].length + ')' : ''}</button>`);
     if (staff) acts.push(`<button class="btn sm ghost" onclick="run(editDlg,${x.id})">Edit</button>`);
-    if (staff && live) acts.push(`<button class="btn sm red" onclick="run(cancelDlg,${x.id})">Cancel</button>`);
+    if (staff && live && !x.checked_in_at) acts.push(`<button class="btn sm red" onclick="run(cancelDlg,${x.id})">Cancel</button>`);
     if (!staff && live && !x.cancel_requested) acts.push(`<button class="btn sm ghost" onclick="run(askCancel,${x.id})">Ask to cancel</button>`);
     return `<tr><td>${esc(x.ref)}</td><td>${esc(b ? b.name : x.boat_id)}</td>
       <td>${x.scope === 'boat' ? 'Entire boat' : 'Room ' + x.room_no}<br><small>${TRIP[x.trip_type]}${x.ac ? ', AC' : ''}</small></td>
       <td>${fmt(x.check_in)}</td><td>${esc(x.guest_name)}<br><small>${esc(x.phone)} · ${x.guests} guest${x.guests > 1 ? 's' : ''}</small>${x.guest_state ? '<br><small>' + esc(x.guest_state) + '</small>' : ''}${x.guest_dob || x.guest_anniversary ? '<br><small>' + [x.guest_dob ? 'Born ' + fmt(x.guest_dob) : '', x.guest_anniversary ? 'Anniversary ' + fmt(x.guest_anniversary) : ''].filter(Boolean).join(' · ') + '</small>' : ''}</td>
-      <td>${x.food === 'veg' ? 'Veg' : 'Non-veg'}${x.decoration !== 'none' ? '<br><small>' + esc(x.decoration) + '</small>' : ''}${x.notes ? '<br><small>' + esc(x.notes) + '</small>' : ''}</td>
+      <td>${x.food === 'veg' ? 'Veg' : 'Non-veg'}${x.decoration !== 'none' ? '<br><small>' + esc(x.decoration) + '</small>' : ''}${x.notes ? '<br><small>' + esc(x.notes) + '</small>' : ''}${(noteMap[x.id] || []).length ? '<br><small class="mut">Office note: ' + esc(noteMap[x.id][noteMap[x.id].length - 1].note.slice(0, 80)) + '</small>' : ''}</td>
       <td>${x.source === 'agent' && x.mrp != null ? 'MRP ' + money(x.mrp) + '<br><b>' + (staff ? 'Agent price ' : 'Your price ') + money(x.total) + '</b>' : money(x.total)}<br><small>Paid ${money(x.paid)}</small></td><td>${x.status === 'cancelled' ? '–' : money(x.total - x.paid)}</td>
       <td>${statusBadge(x)}${x.cancel_requested && x.status !== 'cancelled' ? '<br><span class="badge warn">Cancel requested</span>' : ''}</td>
       <td>${srcBadge(x)}</td><td>${acts.join(' ')}</td></tr>`;
@@ -391,7 +409,7 @@ function drawBookings() {
   setMain(`<h2>${staff ? 'Bookings' : 'My bookings'}</h2><div class="card">
    <div class="row"><div><label for="b_from">Check-in from</label><input id="b_from" type="date" value="${esc(bkFilter.from)}"></div>
    <div><label for="b_to">to</label><input id="b_to" type="date" value="${esc(bkFilter.to)}"></div>
-   <div><label for="b_status">Show</label><select id="b_status">${opt('live', 'Active bookings', bkFilter.status)}${opt('closed', 'Cancelled and expired', bkFilter.status)}${opt('all', 'Everything', bkFilter.status)}</select></div>
+   <div><label for="b_status">Show</label><select id="b_status">${opt('live', 'Active bookings', bkFilter.status)}${opt('arriving', 'Not yet checked in', bkFilter.status)}${opt('stay', 'On board now (checked in)', bkFilter.status)}${opt('closed', 'Cancelled and expired', bkFilter.status)}${opt('all', 'Everything', bkFilter.status)}</select></div>
    <div><label for="b_search">Search name, phone or ref</label><input id="b_search" value="${esc(bkFilter.search)}"></div>
    <button class="btn" onclick="run(bkFilterApply)">Apply</button>
    <button class="btn ghost" onclick="exportCsv()">Download CSV</button></div></div>
@@ -399,12 +417,31 @@ function drawBookings() {
 }
 function exportCsv() {
   const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const head = ['Ref','Boat','Scope','Room','Trip','AC','Check-in','Guest','Phone','Email','State','Date of birth','Anniversary','Guests','Food','Decoration','Notes','Total charged','Customer price (MRP)','Paid','Balance','Status','Entered by','Booked via'];
-  const lines = [head.map(cell).join(',')].concat(bkRows.map(x => [x.ref, (boatById(x.boat_id) || {}).name, x.scope, x.room_no, TRIP[x.trip_type], x.ac ? 'AC' : 'Non-AC', x.check_in, x.guest_name, x.phone, x.email, x.guest_state, x.guest_dob, x.guest_anniversary, x.guests, x.food, x.decoration, x.notes, x.total, x.mrp, x.paid, x.total - x.paid, x.status, x.created_by_name, x.source === 'agent' ? 'Agent' : x.source === 'online' ? 'Customer online' : 'Direct customer'].map(cell).join(',')));
+  const head = ['Ref','Boat','Scope','Room','Trip','AC','Check-in','Guest','Phone','Email','State','Date of birth','Anniversary','Guests','Food','Decoration','Notes','Total charged','Customer price (MRP)','Paid','Balance','Status','Checked in','Checked out','Office notes','Entered by','Booked via'];
+  const lines = [head.map(cell).join(',')].concat(bkRows.map(x => [x.ref, (boatById(x.boat_id) || {}).name, x.scope, x.room_no, TRIP[x.trip_type], x.ac ? 'AC' : 'Non-AC', x.check_in, x.guest_name, x.phone, x.email, x.guest_state, x.guest_dob, x.guest_anniversary, x.guests, x.food, x.decoration, x.notes, x.total, x.mrp, x.paid, x.total - x.paid, x.status, x.checked_in_at ? stamp(x.checked_in_at) : '', x.checked_out_at ? stamp(x.checked_out_at) : '', (noteMap[x.id] || []).map(n => n.note).join(' | '), x.created_by_name, x.source === 'agent' ? 'Agent' : x.source === 'online' ? 'Customer online' : 'Direct customer'].map(cell).join(',')));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], {type: 'text/csv'}));
   a.download = 'bookings.csv'; document.body.appendChild(a); a.click(); a.remove();
 }
 const bk = id => bkRows.find(x => x.id === id);
+async function stay(id, action) {
+  const x = await q(sb.rpc('set_stay', {p_booking: id, p_action: action}));
+  const msg = {checkin: 'Guest checked in.', checkout: 'Guest checked out.', undo_checkin: 'Check-in undone.', undo_checkout: 'Check-out undone.'}[action];
+  const due = x.total - x.paid;
+  toast(action === 'checkout' && due > 0 ? `${msg} Balance of ${money(due)} is still unpaid.` : msg);
+  await loadBookings();
+}
+async function notesDlg(id) {
+  const x = bk(id); const ns = noteMap[id] || [];
+  openDlg(`<h3>Notes, ${esc(x.ref)}</h3><p class="mut">${esc(x.guest_name)}. Only admin and staff can see these notes.</p>
+   <ul class="notes-l">${ns.length ? ns.map(n => `<li>${esc(n.note)}<br><small class="mut">${esc(n.created_by_name || '')} · ${stamp(n.created_at)}</small></li>`).join('') : '<li class="mut">No notes yet.</li>'}</ul>
+   <form onsubmit="event.preventDefault();run(saveNote,${id})"><label for="n_t">Add a note</label><textarea id="n_t" rows="3" maxlength="1000" required></textarea>
+   <p class="row"><button class="btn" id="dlgSave">Save note</button><button type="button" class="btn ghost" onclick="closeDlg()">Close</button></p></form>`);
+}
+async function saveNote(id) {
+  $('#dlgSave').disabled = true;
+  try { await q(sb.rpc('add_booking_note', {p_booking: id, p_note: val('n_t')})); toast('Note saved.'); await loadBookings(); await notesDlg(id); }
+  catch (e) { $('#dlgSave').disabled = false; throw e; }
+}
 function payDlg(id) {
   const x = bk(id); const bal = x.total - x.paid;
   openDlg(`<h3>Add payment, ${esc(x.ref)}</h3><p class="mut">${esc(x.guest_name)}. Balance due ${money(bal)}.</p>
