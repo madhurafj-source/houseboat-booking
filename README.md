@@ -40,9 +40,10 @@ Booking rules are enforced in the database, so they cannot be bypassed from the 
 
 ### 3. Connect the site to the database
 
-1. In Supabase open **Project Settings**, then **API**.
-2. Copy the **Project URL** and the **anon public** key. The anon key is safe to publish. Never use the `service_role` key.
+1. In Supabase open **Project Settings**, then **API Keys**. Copy the **Publishable key** (it starts with `sb_publishable_`). Older projects call this the "anon public" key. It is safe to publish.
+2. Open **Project Settings**, then **Data API** (or click the green **Connect** button at the top) and copy the **Project URL**. It looks like `https://abcdxyz.supabase.co`.
 3. On GitHub open `config.js`, click the pencil icon, paste the two values between the quotes, and click **Commit changes**.
+4. Never use the **Secret key** (or the old `service_role` key) here. Anyone could read it.
 
 ### 4. Open the office site
 
