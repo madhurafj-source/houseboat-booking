@@ -56,6 +56,12 @@ Then, as admin:
 3. **Seasons & settings**: set the advance %, agent discount, weekend days, peak seasons and festival dates.
 4. **Team**: add staff and agents (the screen explains how).
 
+## Updating an existing database
+
+If you set up the database before an update was added, run the update file once in Supabase (SQL Editor, New query, paste, Run). Your bookings are kept.
+
+- `supabase/05_guest_details.sql`: adds state, date of birth and anniversary to the guest details.
+
 ## Notes
 
 - Payments are recorded by hand for now (cash, UPI, bank transfer). Online payment with Razorpay comes with the guest booking site.
@@ -63,6 +69,7 @@ Then, as admin:
 - Passwords are reset by the admin in Supabase (Authentication, Users).
 - The free Supabase plan is fine for testing. Check its current limits before going live with real guests.
 - Do not put passwords or secret keys in this repository.
+- Guest date of birth and anniversary are personal data. Only admin and staff, and the agent who made the booking, can see them.
 
 ## Developer notes
 

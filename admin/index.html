@@ -83,6 +83,8 @@ const dayShort = s => new Date(s + 'T00:00:00Z').toLocaleDateString('en-IN', {we
 const dayNum = s => new Date(s + 'T00:00:00Z').toLocaleDateString('en-IN', {day: '2-digit', month: 'short', timeZone: 'UTC'});
 const WEEKDAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const TRIP = {full: 'Full time', day: 'Day cruise'};
+const STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal'];
+const UTS = ['Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry'];
 
 let loginNote = '';
 let sb, me = null, boats = [], settings = null, tab = 'cal';
@@ -118,6 +120,7 @@ const val = id => { const e = document.getElementById(id); return e ? e.value : 
 const num = id => Number(val(id));
 const chk = id => { const e = document.getElementById(id); return !!(e && e.checked); };
 const opt = (v, label, cur) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(label)}</option>`;
+const stateOpts = cur => `<option value="">Not given</option><optgroup label="States">${STATES.map(x => opt(x, x, cur || '')).join('')}</optgroup><optgroup label="Union territories">${UTS.map(x => opt(x, x, cur || '')).join('')}</optgroup><optgroup label="Other">${opt('Outside India', 'Outside India', cur || '')}</optgroup>`;
 const setMain = html => { $('#main').innerHTML = html; };
 
 /* ---------- start ---------- */
@@ -223,7 +226,7 @@ let f = null, av = null, qt = null, qseq = 0, lastBooking = null, submitting = f
 function initForm(boatId, date) {
   const act = boats.filter(b => b.active);
   f = {boatId: boatId || (act[0] && act[0].id), date: date || todayIST(), scope: 'boat', room: 1, type: 'full', ac: false,
-       name: '', phone: '', email: '', guests: 2, food: 'veg', decor: 'none', notes: '', pay: 'advance', method: 'cash'};
+       name: '', phone: '', email: '', state: '', dob: '', anniv: '', guests: 2, food: 'veg', decor: 'none', notes: '', pay: 'advance', method: 'cash'};
 }
 async function refreshQuote() {
   const my = ++qseq; const b = boatById(f.boatId);
@@ -273,6 +276,9 @@ function drawNew() {
     <label for="f_name">Name</label><input id="f_name" value="${esc(f.name)}" oninput="f.name=this.value" autocomplete="off">
     <label for="f_phone">Phone</label><input id="f_phone" type="tel" value="${esc(f.phone)}" oninput="f.phone=this.value" autocomplete="off">
     <label for="f_email">Email (optional)</label><input id="f_email" type="email" value="${esc(f.email)}" oninput="f.email=this.value" autocomplete="off">
+    <label for="f_state">State</label><select id="f_state" onchange="f.state=this.value">${stateOpts(f.state)}</select>
+    <div class="row"><div><label for="f_dob">Date of birth</label><input id="f_dob" type="date" max="${todayIST()}" value="${esc(f.dob)}" onchange="f.dob=this.value"></div>
+    <div><label for="f_anniv">Anniversary</label><input id="f_anniv" type="date" max="${todayIST()}" value="${esc(f.anniv)}" onchange="f.anniv=this.value"></div></div>
     <div class="row"><div><label for="f_guests">Guests</label><input id="f_guests" type="number" min="1" value="${f.guests}" oninput="f.guests=this.value"></div>
     <div><label for="f_food">Food</label><select id="f_food" onchange="f.food=this.value">${opt('veg', 'Veg', f.food)}${opt('nonveg', 'Non-veg', f.food)}</select></div></div>
     <label for="f_decor">Special decoration</label><select id="f_decor" onchange="f.decor=this.value">${opt('none', 'None', f.decor)}${opt('birthday', 'Birthday', f.decor)}${opt('honeymoon', 'Honeymoon', f.decor)}${opt('other', 'Other (describe in notes)', f.decor)}</select>
@@ -295,8 +301,9 @@ async function submitBooking() {
     const r = await q(sb.rpc('create_booking', {
       p_boat: b.id, p_scope: f.scope, p_room: f.scope === 'room' ? Number(f.room) : null, p_type: f.type, p_ac: f.ac, p_date: f.date,
       p_name: f.name, p_phone: f.phone, p_email: f.email || null, p_guests: Number(f.guests), p_food: f.food, p_decor: f.decor,
-      p_notes: f.notes || null, p_payment: f.pay, p_method: f.pay === 'none' ? null : f.method}));
-    lastBooking = r; f.name = ''; f.phone = ''; f.email = ''; f.notes = ''; f.guests = 2; f.decor = 'none';
+      p_notes: f.notes || null, p_payment: f.pay, p_method: f.pay === 'none' ? null : f.method,
+      p_dob: f.dob || null, p_anniversary: f.anniv || null, p_state: f.state || null}));
+    lastBooking = r; f.name = ''; f.phone = ''; f.email = ''; f.state = ''; f.dob = ''; f.anniv = ''; f.notes = ''; f.guests = 2; f.decor = 'none';
     await refreshQuote(); drawNew(); window.scrollTo(0, 0);
   } catch (e) { toast(niceErr(e.message), 'bad'); await refreshQuote().catch(() => {}); drawNew(); }
   finally { submitting = false; }
@@ -338,7 +345,7 @@ function drawBookings() {
     if (!staff && live && !x.cancel_requested) acts.push(`<button class="btn sm ghost" onclick="run(askCancel,${x.id})">Ask to cancel</button>`);
     return `<tr><td>${esc(x.ref)}</td><td>${esc(b ? b.name : x.boat_id)}</td>
       <td>${x.scope === 'boat' ? 'Entire boat' : 'Room ' + x.room_no}<br><small>${TRIP[x.trip_type]}${x.ac ? ', AC' : ''}</small></td>
-      <td>${fmt(x.check_in)}</td><td>${esc(x.guest_name)}<br><small>${esc(x.phone)} · ${x.guests} guest${x.guests > 1 ? 's' : ''}</small></td>
+      <td>${fmt(x.check_in)}</td><td>${esc(x.guest_name)}<br><small>${esc(x.phone)} · ${x.guests} guest${x.guests > 1 ? 's' : ''}</small>${x.guest_state ? '<br><small>' + esc(x.guest_state) + '</small>' : ''}${x.guest_dob || x.guest_anniversary ? '<br><small>' + [x.guest_dob ? 'Born ' + fmt(x.guest_dob) : '', x.guest_anniversary ? 'Anniversary ' + fmt(x.guest_anniversary) : ''].filter(Boolean).join(' · ') + '</small>' : ''}</td>
       <td>${x.food === 'veg' ? 'Veg' : 'Non-veg'}${x.decoration !== 'none' ? '<br><small>' + esc(x.decoration) + '</small>' : ''}${x.notes ? '<br><small>' + esc(x.notes) + '</small>' : ''}</td>
       <td>${money(x.total)}<br><small>Paid ${money(x.paid)}</small></td><td>${x.status === 'cancelled' ? '–' : money(x.total - x.paid)}</td>
       <td>${statusBadge(x)}${x.cancel_requested && x.status !== 'cancelled' ? '<br><span class="badge warn">Cancel requested</span>' : ''}</td>
@@ -355,8 +362,8 @@ function drawBookings() {
 }
 function exportCsv() {
   const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const head = ['Ref','Boat','Scope','Room','Trip','AC','Check-in','Guest','Phone','Email','Guests','Food','Decoration','Notes','Total','Paid','Balance','Status','Booked by','Source'];
-  const lines = [head.map(cell).join(',')].concat(bkRows.map(x => [x.ref, (boatById(x.boat_id) || {}).name, x.scope, x.room_no, TRIP[x.trip_type], x.ac ? 'AC' : 'Non-AC', x.check_in, x.guest_name, x.phone, x.email, x.guests, x.food, x.decoration, x.notes, x.total, x.paid, x.total - x.paid, x.status, x.created_by_name, x.source].map(cell).join(',')));
+  const head = ['Ref','Boat','Scope','Room','Trip','AC','Check-in','Guest','Phone','Email','State','Date of birth','Anniversary','Guests','Food','Decoration','Notes','Total','Paid','Balance','Status','Booked by','Source'];
+  const lines = [head.map(cell).join(',')].concat(bkRows.map(x => [x.ref, (boatById(x.boat_id) || {}).name, x.scope, x.room_no, TRIP[x.trip_type], x.ac ? 'AC' : 'Non-AC', x.check_in, x.guest_name, x.phone, x.email, x.guest_state, x.guest_dob, x.guest_anniversary, x.guests, x.food, x.decoration, x.notes, x.total, x.paid, x.total - x.paid, x.status, x.created_by_name, x.source].map(cell).join(',')));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], {type: 'text/csv'}));
   a.download = 'bookings.csv'; document.body.appendChild(a); a.click(); a.remove();
 }
@@ -384,6 +391,9 @@ function editDlg(id) {
    <label for="e_n">Name</label><input id="e_n" value="${esc(x.guest_name)}" required>
    <label for="e_p">Phone</label><input id="e_p" value="${esc(x.phone)}" required>
    <label for="e_e">Email</label><input id="e_e" type="email" value="${esc(x.email)}">
+   <label for="e_s">State</label><select id="e_s">${stateOpts(x.guest_state)}</select>
+   <div class="row"><div><label for="e_dob">Date of birth</label><input id="e_dob" type="date" max="${todayIST()}" value="${esc(x.guest_dob)}"></div>
+   <div><label for="e_an">Anniversary</label><input id="e_an" type="date" max="${todayIST()}" value="${esc(x.guest_anniversary)}"></div></div>
    <div class="row"><div><label for="e_g">Guests</label><input id="e_g" type="number" min="1" value="${x.guests}"></div><div><label for="e_f">Food</label><select id="e_f">${opt('veg', 'Veg', x.food)}${opt('nonveg', 'Non-veg', x.food)}</select></div></div>
    <label for="e_d">Special decoration</label><select id="e_d">${opt('none', 'None', x.decoration)}${opt('birthday', 'Birthday', x.decoration)}${opt('honeymoon', 'Honeymoon', x.decoration)}${opt('other', 'Other', x.decoration)}</select>
    <label for="e_o">Notes</label><input id="e_o" value="${esc(x.notes)}">
@@ -391,7 +401,7 @@ function editDlg(id) {
 }
 async function saveEdit(id) {
   $('#dlgSave').disabled = true;
-  try { await q(sb.rpc('update_guest_details', {p_booking: id, p_name: val('e_n'), p_phone: val('e_p'), p_email: val('e_e') || null, p_guests: num('e_g'), p_food: val('e_f'), p_decor: val('e_d'), p_notes: val('e_o') || null})); closeDlg(); toast('Saved.'); await loadBookings(); }
+  try { await q(sb.rpc('update_guest_details', {p_booking: id, p_name: val('e_n'), p_phone: val('e_p'), p_email: val('e_e') || null, p_guests: num('e_g'), p_food: val('e_f'), p_decor: val('e_d'), p_notes: val('e_o') || null, p_dob: val('e_dob') || null, p_anniversary: val('e_an') || null, p_state: val('e_s') || null})); closeDlg(); toast('Saved.'); await loadBookings(); }
   catch (e) { $('#dlgSave').disabled = false; throw e; }
 }
 
