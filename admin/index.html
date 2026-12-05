@@ -84,6 +84,7 @@ const dayNum = s => new Date(s + 'T00:00:00Z').toLocaleDateString('en-IN', {day:
 const WEEKDAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const TRIP = {full: 'Full time', day: 'Day cruise'};
 
+let loginNote = '';
 let sb, me = null, boats = [], settings = null, tab = 'cal';
 const NAV = {
   admin: [['cal','Calendar'],['new','New booking'],['bk','Bookings'],['boats','Boats'],['prices','Prices'],['rules','Seasons & settings'],['team','Team'],['rep','Reports']],
@@ -127,7 +128,7 @@ async function boot() {
   }
   if (!window.supabase) { $('#root').innerHTML = `<div class="login"><div class="card"><h2>Cannot load</h2><p>The page could not load a required library. Check your internet connection and refresh.</p></div></div>`; return; }
   sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
-  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') setTimeout(showLogin, 0); });
+  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') setTimeout(() => { const m = loginNote; loginNote = ''; showLogin(m); }, 0); });
   const {data} = await sb.auth.getSession();
   if (data.session) await afterLogin(); else showLogin();
 }
@@ -154,7 +155,7 @@ async function afterLogin() {
   const {data: u} = await sb.auth.getUser();
   if (!u || !u.user) { showLogin(); return; }
   const {data: p, error} = await sb.from('profiles').select('*').eq('id', u.user.id).maybeSingle();
-  if (error || !p) { showLogin('Your account is not set up yet. Ask your admin.'); await sb.auth.signOut(); return; }
+  if (error || !p) { loginNote = 'Your account is not set up yet. Ask your admin.'; await sb.auth.signOut(); return; }
   me = p;
   if (p.role === 'pending' || !p.active) {
     $('#root').innerHTML = `<div class="login"><div class="card"><h2>Waiting for approval</h2><p>Your account (${esc(p.email)}) has no access yet. Ask the admin to give you a role and then sign in again.</p><button class="btn ghost" onclick="run(signOut)">Sign out</button></div></div>`;
