@@ -61,12 +61,12 @@
 
   function footer() {
     const c = S.contact;
-    $('#foot').innerHTML = `<div class="wrap"><div class="fgrid">
+    $('#foot').innerHTML = `<div class="kasavu on-dark" aria-hidden="true"></div><div class="wrap in"><div class="fgrid">
       <div><h4>${esc(BRAND)}</h4><p style="max-width:32ch">Houseboats and backwater trips in Alappuzha, Kerala.</p>${S.googleRating ? `<p>${esc(S.googleRating)} on Google</p>` : ''}</div>
       <div><h4>Explore</h4><ul><li><a href="#/boats">Boats</a></li><li><a href="#/experiences">Experiences</a></li><li><a href="#/packages">Tour packages</a></li><li><a href="#/gallery">Gallery</a></li><li><a href="#/guide">Travel guide</a></li><li><a href="#/saved">Saved boats</a></li></ul></div>
       <div><h4>Help</h4><ul><li><a href="#/my-booking">Find my booking</a></li><li><a href="#/faq">Questions</a></li><li><a href="#/cancellation">Cancellation and refunds</a></li><li><a href="#/shuttle">Airport and railway pick-up</a></li><li><a href="#/terms">Terms</a></li><li><a href="#/privacy">Privacy</a></li></ul></div>
       <div><h4>Contact</h4><ul><li><a href="tel:${esc(c.phone.replace(/\s/g, ''))}">${esc(c.phone)}</a></li><li>${c.other.map((p) => `<a href="tel:${esc(p.replace(/\s/g, ''))}">${esc(p)}</a>`).join('<br>')}</li><li><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></li><li>${esc(c.address)}</li><li>${esc(c.hours)}</li></ul></div>
-    </div><div class="copy-line">© ${new Date().getFullYear()} ${esc(BRAND)}. All prices are in Indian rupees.</div></div>`;
+    </div><div class="copy-line">© ${new Date().getFullYear()} ${esc(BRAND)}. All prices are in Indian rupees.<br>Photos: Balu B, Shahana, Hardeep Asrani and Bigul Malayi, shared under CC0 on the WordPress Photo Directory.</div></div>`;
     $('#wa').href = `https://wa.me/${c.phoneLink}?text=${encodeURIComponent('Hello, I would like to ask about a houseboat.')}`;
   }
 
@@ -96,21 +96,26 @@
 
   // ---------- home ----------
   async function home() {
-    render('', `<section class="hero" id="hero"><div class="scene" id="scene"></div><div class="wrap copy"><h1>Wake up on the Alappuzha backwaters</h1><p>Overnight houseboats and day cruises. Book the whole boat or just one room, with food included.</p></div></section>
+    render('', `<section class="hero" id="hero"><div class="wrap"><div class="copy"><p class="hello"><span class="ml" lang="ml">സ്വാഗതം</span><small>Welcome to Alappuzha</small></p><h1>Wake up on the backwaters</h1><p class="lead">Overnight houseboats and day cruises. Book the whole boat or just one room. Meals are included.</p><div class="cta"><a class="btn" href="#/boats">Find a boat</a><a class="btn ghost" href="#/experiences">See experiences</a></div></div>
+        <div class="arch" data-scene="1">${window.photo('houseboat')}<div class="cap">Photo: ${window.PHOTOS.houseboat.by}, CC0</div></div></div><div class="water-line"></div></section>
       <div class="finder"><div class="wrap"><form onsubmit="G.find(event)"><div><label for="fd">Date</label><input id="fd" type="date" min="${firstBookable()}" required></div>
         <div><label for="ft">Stay</label><select id="ft"><option value="full">Overnight (11 AM to 9 AM)</option><option value="day">Day cruise (11 AM to 6 PM)</option></select></div>
         <div><label for="fs">Book</label><select id="fs"><option value="boat">Whole boat</option><option value="room">One room</option></select></div>
         <button class="btn" type="submit">See free boats</button></form></div></div>
       <section><div class="wrap"><h2>Ways to travel</h2><p class="lead">Houseboats you can book online today, and other trips we arrange on request.</p>
         <div class="ways">${window.EXPERIENCES.map((e) => `<div class="way"><div><span class="tag ${e.book ? '' : 'ask'}">${e.book ? 'Book online' : 'Ask us'}</span><h3>${esc(e.title)}</h3></div><p>${esc(e.line)}</p>${e.book ? `<a class="btn ghost sm" href="#/boats?trip=${e.book}&scope=${e.scope}">See boats</a>` : `<a class="btn ghost sm" href="#/experiences?ask=${e.enquiry}">Ask about it</a>`}</div>`).join('')}</div></div></section>
-      <section class="paper"><div class="wrap"><h2>Our boats</h2><div id="homeBoats" class="boatlist"><p class="loading">Loading boats...</p></div><p style="margin-top:22px"><a class="btn" href="#/boats">See all boats and dates</a></p></div></section>
+      <section class="paper"><div class="wrap"><div class="sec-head"><h2>Come for the water, stay for Kerala</h2></div><div class="moments">
+        <figure class="moment">${window.photo('snakeboat')}<figcaption>Vallam kali<small>Snake boat races at Onam</small></figcaption></figure>
+        <figure class="moment">${window.photo('kathakali')}<figcaption>Kathakali<small>Dance theatre, from Kochi to Alappuzha</small></figcaption></figure>
+        <figure class="moment">${window.photo('food')}<figcaption>Meals on a banana leaf<small>Cooked on board, veg or non-veg</small></figcaption></figure>
+        <figure class="moment">${window.photo('tea')}<figcaption>Munnar<small>Tea hills, a few hours from the boat</small></figcaption></figure></div></div></section>
+      <section><div class="wrap"><h2>Our boats</h2><div id="homeBoats" class="boatlist"><p class="loading">Loading boats...</p></div><p style="margin-top:22px"><a class="btn" href="#/boats">See all boats and dates</a></p></div></section>
       <section><div class="wrap"><div class="cols"><div><h2>What is included</h2><p>Meals are in the price: lunch, evening tea, dinner and breakfast on overnight stays. You choose veg or non-veg when you book.</p><p>Some boats have air conditioning. On those boats you pick AC or non-AC and see the price for each.</p></div>
         <div><h2>Clear prices</h2><p>The price changes with the date, so the booking calendar shows the price for every day before you choose. What you see is what you pay. No hidden charges are added at the end.</p></div>
         <div><h2>Pay your way</h2><p>Pay an advance of ${esc(settings.advance_pct)}% now and the rest when you board, or pay in full online with UPI, card or net banking.</p></div></div></div></section>
       <section class="band"><div class="wrap"><h2>How booking works</h2><div class="cols"><div><h3>1. Choose</h3><p>Pick a boat and a date. The calendar shows what is free and what each day costs.</p></div><div><h3>2. Pay</h3><p>Enter your details and pay online. The boat is held for you while you pay.</p></div><div><h3>3. Board</h3><p>Your booking reference appears at once. We contact you with the boarding point and details.</p></div></div></div></section>
       <section><div class="wrap narrow"><h2>Questions</h2>${faqList(window.FAQ.slice(0, 5))}<p><a href="#/faq">See all questions</a></p></div></section>
       <section class="band"><div class="wrap"><h2>Prefer to talk?</h2><p>Call or message us any day, ${esc(S.contact.hours)}.</p><p><a class="btn" href="tel:${esc(S.contact.phone.replace(/\s/g, ''))}">Call ${esc(S.contact.phone)}</a> <a class="btn ghost" style="color:#fff;box-shadow:inset 0 0 0 1.5px #fff" href="${esc($('#wa').href)}" target="_blank" rel="noopener">Message on WhatsApp</a></p></div></section>`);
-    $('#scene').innerHTML = window.sceneSVG(window.phaseNow());
     try {
       await loadBase();
       const list = boats.slice(0, 3);
@@ -317,9 +322,10 @@
       <h2 style="margin-top:56px">Popular cruise routes</h2><p>Tell us which of these you would like and we will plan the day around it.</p><ul class="prose">${window.ROUTES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div></section>`);
     if (ask) { const el = $('#x-' + (window.EXPERIENCES.find((e) => e.enquiry === ask) || {}).id); if (el) el.scrollIntoView(); }
   }
+  function pkImg(n) { return /munnar|vagamon|wayanad/i.test(n) ? window.photo('tea') : /fort kochi/i.test(n) ? window.photo('kathakali') : /thekkady|athirappilly/i.test(n) ? '' : /honeymoon|family/i.test(n) ? window.photo('houseboat') : ''; }
   function packagesPage() {
     render('Tour packages', `<section class="page"><div class="wrap"><h1>Tour packages</h1><p class="lead">Add a few days in the hills, forests or beaches to your houseboat stay. Tell us what you want and we will send a price.</p>
-      <div class="pk">${window.PACKAGES.map((p) => `<article><div class="d">${esc(p.days)}</div><h3>${esc(p.name)}</h3><p>${esc(p.line)}</p><button class="btn ghost sm" onclick="G.askPackage('${esc(p.name)}')">Ask for a price</button></article>`).join('')}</div>
+      <div class="pk">${window.PACKAGES.map((p) => `<article><div class="ph">${pkImg(p.name)}<b>${esc(p.name)}</b></div><div class="in"><div class="d">${esc(p.days)}</div><p>${esc(p.line)}</p><button class="btn ghost sm" onclick="G.askPackage('${esc(p.name)}')">Ask for a price</button></div></article>`).join('')}</div>
       <div class="narrow" style="margin-top:56px" id="pk-form"><h2>Ask for a package price</h2>${enquiryForm({ kind: 'package', subject: window.PACKAGES[0].name, id: 'enq-pk', button: 'Send enquiry' })}</div></div></section>`);
   }
   function guideIndex() {
