@@ -121,7 +121,7 @@ function toast(m, kind) {
   const t = $('#toast'); t.textContent = m; t.className = 'toast ' + (kind || 'good'); t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, kind === 'bad' ? 9000 : 4500);
 }
-function run(fn, ...a) { Promise.resolve().then(() => fn(...a)).catch(e => toast(niceErr(e.message), 'bad')); }
+function run(fn, ...a) { Promise.resolve().then(() => fn(...a)).catch(e => toast(e.plain ? e.message : niceErr(e.message), 'bad')); }
 function openDlg(html) { const d = $('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); }
 function closeDlg() { const d = $('#dlg'); if (d.open) d.close(); }
 const val = id => { const e = document.getElementById(id); return e ? e.value : ''; };
@@ -550,18 +550,67 @@ async function addDate() { await q(sb.from('date_overrides').upsert({on_date: va
 async function delDate(d) { await q(sb.from('date_overrides').delete().eq('on_date', d)); await show('rules'); }
 
 /* ---------- team (admin) ---------- */
+async function callUsers(body) {
+  const {data, error} = await sb.functions.invoke('manage-users', {body});
+  if (error) {
+    let msg = '';
+    const res = error.context;
+    if (res && res.status === 404) msg = 'Adding logins is not switched on yet. Follow "Turn on adding logins" in the setup guide.';
+    else if (res && typeof res.json === 'function') { try { const j = await res.json(); msg = j.error || j.message || ''; } catch (e) {} }
+    const err = new Error(msg || niceErr(error.message)); err.plain = true; throw err;
+  }
+  if (data && data.error) { const err = new Error(data.error); err.plain = true; throw err; }
+  return data;
+}
+function genPassword() {
+  const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let out = '';
+  while (out.length < 10) { const b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 216) out += abc[b % abc.length]; }
+  return out;
+}
+function genInto(id) { document.getElementById(id).value = genPassword(); }
 async function vTeam() {
   const ps = await q(sb.from('profiles').select('*').order('created_at'));
   setMain(`<h2>Team</h2><div class="card"><h3>Add a staff member or agent</h3>
-   <ol><li>Open your Supabase project, then <b>Authentication</b>, then <b>Users</b>, then <b>Add user</b>, then <b>Create new user</b>.</li>
-   <li>Enter their email and a password, and tick <b>Auto Confirm User</b>.</li>
-   <li>Come back here and refresh. They appear below as <i>pending</i>. Choose a role and save.</li></ol></div>
+   <form class="row" onsubmit="event.preventDefault();run(createLogin)">
+    <div><label for="nu_n">Name</label><input id="nu_n" required maxlength="80"></div>
+    <div><label for="nu_e">Email</label><input id="nu_e" type="email" required autocomplete="off"></div>
+    <div><label for="nu_r">Role</label><select id="nu_r">${opt('staff', 'Staff', 'staff')}${opt('agent', 'Agent', 'staff')}</select></div>
+    <div><label for="nu_p">Password (8 or more characters)</label><input id="nu_p" minlength="8" maxlength="72" required autocomplete="off"></div>
+    <button type="button" class="btn ghost" onclick="genInto('nu_p')">Generate</button>
+    <button class="btn" id="nuBtn">Create login</button></form>
+   <small>You will see the password once after creating the login. Share it with the person, and they can sign in straight away.</small></div>
    <div class="card wrap"><table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Active</th><th></th></tr></thead><tbody>${ps.map(p => {
      const self = p.id === me.id;
      return `<tr><td>${esc(p.email)}${self ? ' <small>(you)</small>' : ''}</td><td><input id="tn_${p.id}" value="${esc(p.full_name)}"></td>
       <td><select id="tr_${p.id}" ${self ? 'disabled' : ''}>${['pending', 'admin', 'staff', 'agent'].map(r => opt(r, r, p.role)).join('')}</select></td>
       <td><input type="checkbox" id="ta_${p.id}" ${p.active ? 'checked' : ''} ${self ? 'disabled' : ''} aria-label="Active"></td>
-      <td><button class="btn sm" onclick="run(saveUser,'${p.id}')">Save</button></td></tr>`; }).join('')}</tbody></table></div>`);
+      <td><button class="btn sm" onclick="run(saveUser,'${p.id}')">Save</button> <button class="btn sm ghost" onclick="pwDlg('${p.id}')">Reset password</button></td></tr>`; }).join('')}</tbody></table></div>`);
+}
+function loginDone(title, email, pw) {
+  openDlg(`<h3>${esc(title)}</h3><p>Share these details with the person. The password is not shown again.</p>
+   <p><b>Email:</b> ${esc(email)}<br><b>Password:</b> <span style="font-family:monospace;font-size:1.1rem">${esc(pw)}</span></p>
+   <p class="row"><button class="btn" onclick="navigator.clipboard.writeText('Email: ${esc(email)}\nPassword: ${esc(pw)}').then(()=>toast('Copied.'))">Copy</button><button class="btn ghost" onclick="closeDlg()">Close</button></p>`);
+}
+async function createLogin() {
+  const btn = $('#nuBtn'); btn.disabled = true;
+  try {
+    const email = val('nu_e').trim(), pw = val('nu_p');
+    await callUsers({action: 'create', email, password: pw, full_name: val('nu_n').trim(), role: val('nu_r')});
+    await show('team'); loginDone('Login created', email.toLowerCase(), pw);
+  } catch (e) { btn.disabled = false; throw e; }
+}
+function pwDlg(id) {
+  openDlg(`<h3>Reset password</h3><p class="mut">Choose a new password for this person. Their old password stops working.</p>
+   <form onsubmit="event.preventDefault();run(resetPw,'${id}')"><label for="rp">New password (8 or more characters)</label><input id="rp" minlength="8" maxlength="72" required autocomplete="off">
+   <p class="row"><button type="button" class="btn ghost" onclick="genInto('rp')">Generate</button><button class="btn" id="dlgSave">Set password</button><button type="button" class="btn ghost" onclick="closeDlg()">Close</button></p></form>`);
+}
+async function resetPw(id) {
+  $('#dlgSave').disabled = true;
+  try {
+    const pw = val('rp'); await callUsers({action: 'set_password', user_id: id, password: pw});
+    const row = document.getElementById('tn_' + id).closest('tr').children[0].textContent.replace('(you)', '').trim();
+    loginDone('Password changed', row, pw);
+  } catch (e) { $('#dlgSave').disabled = false; throw e; }
 }
 async function saveUser(id) {
   const patch = {full_name: val('tn_' + id).trim()};

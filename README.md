@@ -54,7 +54,20 @@ Then, as admin:
 1. **Boats**: add your boats.
 2. **Prices**: set base prices for each boat.
 3. **Seasons & settings**: set the advance %, agent discount, weekend days, peak seasons and festival dates.
-4. **Team**: add staff and agents (the screen explains how).
+4. **Team**: add staff and agents. This needs the one-time step "Turn on adding logins" below.
+
+## Turn on adding logins (one time)
+
+This lets the admin create staff and agent logins and reset passwords from the Team tab. It needs a small server function, because the browser must never hold the powerful secret key.
+
+1. In Supabase, open the SQL Editor, New query, paste `supabase/07_user_management.sql`, Run. (Fresh installs that ran the latest `01_schema.sql` and `04_grants.sql` already have this, but running it again is harmless.)
+2. Open Edge Functions, Deploy a new function, Via Editor.
+3. Name it exactly `manage-users`.
+4. Delete the sample code, paste in everything from `supabase/functions/manage-users/index.ts`, and Deploy.
+5. Open the function's Details tab and turn off "Verify JWT with legacy secret". The function checks for itself that the caller is a signed-in admin, so staff, agents and strangers are refused.
+6. In the office site, sign in as admin, open Team, and add someone. You will see their password once. Share it with them.
+
+If the Team tab says adding logins is not switched on, the function name is wrong or it is not deployed.
 
 ## Updating an existing database
 
@@ -62,12 +75,13 @@ If you set up the database before an update was added, run the update file once 
 
 - `supabase/05_guest_details.sql`: adds state, date of birth and anniversary to the guest details.
 - `supabase/06_calendar_prices.sql`: prices when you hover over the booking calendar.
+- `supabase/07_user_management.sql`: lets the Team tab add logins (see "Turn on adding logins").
 
 ## Notes
 
 - Payments are recorded by hand for now (cash, UPI, bank transfer). Online payment with Razorpay comes with the guest booking site.
 - Cancelling frees the boat but does not calculate refunds. The refund policy will be added later.
-- Passwords are reset by the admin in Supabase (Authentication, Users).
+- Passwords are reset by the admin in the Team tab (Reset password).
 - The free Supabase plan is fine for testing. Check its current limits before going live with real guests.
 - Do not put passwords or secret keys in this repository.
 - Guest date of birth and anniversary are personal data. Only admin and staff, and the agent who made the booking, can see them.

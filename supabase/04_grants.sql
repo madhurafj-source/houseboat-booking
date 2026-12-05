@@ -8,3 +8,5 @@ grant select, update on public.profiles to authenticated;
 grant select, update on public.settings to authenticated;
 grant select, insert, update, delete on public.price_base, public.seasons, public.date_overrides to authenticated;
 grant select on public.bookings, public.payments to authenticated;
+grant usage on schema public to service_role;
+grant select, insert, update on public.profiles to service_role;
