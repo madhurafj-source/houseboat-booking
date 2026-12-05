@@ -61,6 +61,7 @@ Then, as admin:
 If you set up the database before an update was added, run the update file once in Supabase (SQL Editor, New query, paste, Run). Your bookings are kept.
 
 - `supabase/05_guest_details.sql`: adds state, date of birth and anniversary to the guest details.
+- `supabase/06_calendar_prices.sql`: prices when you hover over the booking calendar.
 
 ## Notes
 

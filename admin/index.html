@@ -54,7 +54,14 @@ dialog::backdrop{background:rgba(5,25,28,.55)}
 .cal td.boat,.cal th.boat{text-align:left;position:sticky;left:0;background:var(--card);font-weight:600}
 .cal button{width:100%;min-width:64px;border:1px solid var(--line);border-radius:5px;padding:7px 2px;font:inherit;font-size:.8rem;cursor:pointer;color:var(--ink)}
 .cal button.free{background:var(--free)}.cal button.part{background:var(--part)}.cal button.full{background:var(--full)}
-.cal button:disabled{opacity:.45;cursor:not-allowed}
+.cal button.past{opacity:.45;cursor:not-allowed}
+#tip{position:fixed;z-index:60;background:#0b2e33;color:#fff;border-radius:8px;padding:10px 12px;font-size:.85rem;line-height:1.4;max-width:340px;box-shadow:0 6px 20px rgba(0,0,0,.3);pointer-events:none}
+#tip[hidden]{display:none}
+#tip .tt-h{font-weight:700;margin-bottom:4px}
+#tip .tt-s{color:#e9c27a;margin:8px 0 2px;font-weight:600}
+#tip table{font-size:.82rem;width:auto}
+#tip th,#tip td{border:0;padding:1px 10px 1px 0;color:#fff;font-weight:400}
+#tip td.n,#tip th.n{text-align:right;padding-right:0;padding-left:12px}
 .legend span{display:inline-block;padding:2px 10px;border-radius:4px;margin-right:8px;font-size:.82rem}
 .thumb{width:100%;height:130px;object-fit:cover;border-radius:6px;background:#cfe0da;display:block;margin-bottom:10px}
 .noimg{height:130px;border-radius:6px;background:#cfe0da;display:flex;align-items:center;justify-content:center;color:var(--mut);margin-bottom:10px;font-size:.9rem}
@@ -66,6 +73,7 @@ dialog::backdrop{background:rgba(5,25,28,.55)}
 <body>
 <div id="root"></div>
 <dialog id="dlg"></dialog>
+<div id="tip" role="tooltip" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="../config.js"></script>
@@ -177,7 +185,7 @@ async function loadBase() {
   settings = await q(sb.from('settings').select('*').eq('id', 1).single());
 }
 async function show(t, arg) {
-  tab = t;
+  tab = t; hideTip();
   $('#nav').innerHTML = NAV[me.role].map(x => `<button class="${x[0] === tab ? 'on' : ''}" ${x[0] === tab ? 'aria-current="page"' : ''} onclick="run(show,'${x[0]}')">${x[1]}</button>`).join('');
   setMain('<p class="mut">Loading…</p>');
   const views = {cal: vCal, 'new': vNew, bk: vBookings, boats: vBoats, prices: vPrices, rules: vRules, team: vTeam, rep: vReports};
@@ -185,11 +193,12 @@ async function show(t, arg) {
 }
 
 /* ---------- calendar ---------- */
-let calFrom = null;
+let calFrom = null, calData = {occ: [], prices: []};
 async function vCal() {
   if (!calFrom) calFrom = todayIST();
   const to = addDays(calFrom, 13);
-  const occ = await q(sb.rpc('occupancy', {p_from: calFrom, p_to: to}));
+  const [occ, prices] = await Promise.all([q(sb.rpc('occupancy', {p_from: calFrom, p_to: to})), q(sb.rpc('calendar_prices', {p_from: calFrom, p_to: to}))]);
+  calData = {occ, prices};
   const act = boats.filter(b => b.active);
   const days = Array.from({length: 14}, (_, i) => addDays(calFrom, i));
   const today = todayIST();
@@ -205,7 +214,7 @@ async function vCal() {
       if (whole) { cls = 'full'; txt = 'Booked'; }
       else if (n > 0) { cls = n >= b.rooms ? 'full' : 'part'; txt = n >= b.rooms ? 'Full' : `${n}/${b.rooms} rooms`; }
       if (hold) txt += ' (hold)';
-      return `<td><button class="${cls}" ${past ? 'disabled' : ''} onclick="run(startBooking,${b.id},'${d}')" aria-label="${esc(b.name)} ${fmt(d)}: ${esc(txt)}">${esc(txt)}</button></td>`;
+      return `<td data-b="${b.id}" data-d="${d}" onmouseenter="showTip(this)" onmouseleave="hideTip()" onfocusin="showTip(this)" onfocusout="hideTip()"><button class="${cls}${past ? ' past' : ''}" ${past ? 'aria-disabled="true"' : `onclick="run(startBooking,${b.id},'${d}')"`} aria-label="${esc(b.name)} ${fmt(d)}: ${esc(txt)}">${esc(txt)}</button></td>`;
     }).join('');
     return `<tr><td class="boat">${esc(b.name)}<br><small>${b.rooms} room${b.rooms > 1 ? 's' : ''}${b.ac_available ? ', AC' : ''}</small></td>${cells}</tr>`;
   }).join('');
@@ -216,7 +225,25 @@ async function vCal() {
     <button class="btn ghost" onclick="run(calGo,'${addDays(calFrom, 14)}')">Next 14 days</button></div>
     <p class="legend"><span style="background:var(--free)">Free</span><span style="background:var(--part)">Some rooms booked</span><span style="background:var(--full)">Not available</span></p>
     <div class="wrap"><table class="cal"><thead><tr><th class="boat" scope="col">Boat</th>${head}</tr></thead><tbody>${rows || '<tr><td>No boats yet.</td></tr>'}</tbody></table></div>
-    <small>Select a cell to start a booking for that boat and date.</small></div>`);
+    <small>Select a cell to start a booking for that boat and date. Hold the mouse over a cell to see its prices; booked cells show the price that was charged.</small></div>`);
+}
+function hideTip() { $('#tip').hidden = true; }
+function showTip(td) {
+  const b = boatById(td.dataset.b), d = td.dataset.d; if (!b) return;
+  const bks = calData.occ.filter(x => x.boat_id === b.id && x.check_in === d);
+  const pr = calData.prices.filter(x => x.boat_id === b.id && x.on_date === d);
+  const get = (t, s, a) => { const r = pr.find(x => x.trip_type === t && x.scope === s && x.ac === a); return r ? money(r.price) : '–'; };
+  const rows = [['full', 'boat', 'Full time, entire boat'], ['full', 'room', 'Full time, one room'], ['day', 'boat', 'Day cruise, entire boat'], ['day', 'room', 'Day cruise, one room']].filter(r => r[1] === 'boat' || b.rooms > 1);
+  const booked = bks.map(x => `<div>${x.ref ? esc(x.ref) + ': ' : ''}${x.scope === 'boat' ? 'Entire boat' : 'Room ' + x.room_no}, ${TRIP[x.trip_type]}${x.ac ? ', AC' : ''}${x.status === 'held' ? ' (hold)' : ''}${x.total !== null && x.total !== undefined ? ': <b>' + money(x.total) + '</b>' : ''}</div>`).join('');
+  const html = `<div class="tt-h">${esc(b.name)}, ${dayShort(d)} ${fmt(d)}</div>
+    ${bks.length ? `<div class="tt-s">Booked${me.role === 'agent' ? '' : ' (price charged)'}</div>${booked}` : ''}
+    <div class="tt-s">${me.role === 'agent' ? 'Your rates' : 'Current rates'}</div>
+    ${pr.length ? `<table><thead><tr><th></th><th class="n">Non-AC</th>${b.ac_available ? '<th class="n">AC</th>' : ''}</tr></thead><tbody>${rows.map(r => `<tr><td>${r[2]}</td><td class="n">${get(r[0], r[1], false)}</td>${b.ac_available ? `<td class="n">${get(r[0], r[1], true)}</td>` : ''}</tr>`).join('')}</tbody></table>` : '<div>No prices set for this date.</div>'}`;
+  const tip = $('#tip'); tip.innerHTML = html; tip.hidden = false;
+  const r = td.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+  const x = Math.min(Math.max(8, r.left + r.width / 2 - tw / 2), window.innerWidth - tw - 8);
+  let y = r.bottom + 6; if (y + th > window.innerHeight - 8) y = Math.max(8, r.top - th - 6);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
 }
 async function calGo(d) { if (d) { calFrom = d; await show('cal'); } }
 async function startBooking(boatId, date) { initForm(boatId, date); await show('new'); }
