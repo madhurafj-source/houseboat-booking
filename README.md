@@ -30,6 +30,7 @@ Booking rules are enforced in the database, so they cannot be bypassed from the 
 2. When the project is ready, open **SQL Editor** and click **New query**.
 3. On GitHub open `supabase/01_schema.sql`, click the **Copy raw file** button, paste into the editor and click **Run**. You should see "Success".
 4. Do the same with `supabase/02_storage.sql` (for boat photos).
+5. If sign-in later says it cannot load your profile, run `supabase/04_grants.sql` the same way (it is already part of `01_schema.sql` in newer copies).
 
 ### 2. Create your admin login
 

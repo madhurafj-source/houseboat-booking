@@ -155,7 +155,7 @@ async function afterLogin() {
   const {data: u} = await sb.auth.getUser();
   if (!u || !u.user) { showLogin(); return; }
   const {data: p, error} = await sb.from('profiles').select('*').eq('id', u.user.id).maybeSingle();
-  if (error || !p) { loginNote = 'Your account is not set up yet. Ask your admin.'; await sb.auth.signOut(); return; }
+  if (error || !p) { loginNote = error ? 'Could not load your profile: ' + niceErr(error.message) : 'Your account is not set up yet. Ask your admin.'; await sb.auth.signOut(); return; }
   me = p;
   if (p.role === 'pending' || !p.active) {
     $('#root').innerHTML = `<div class="login"><div class="card"><h2>Waiting for approval</h2><p>Your account (${esc(p.email)}) has no access yet. Ask the admin to give you a role and then sign in again.</p><button class="btn ghost" onclick="run(signOut)">Sign out</button></div></div>`;
