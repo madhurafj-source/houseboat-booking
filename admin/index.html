@@ -41,6 +41,8 @@ table{border-collapse:collapse;width:100%;font-size:.9rem}
 th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600;color:var(--mut);white-space:nowrap}
 .badge{display:inline-block;border-radius:4px;padding:1px 7px;font-size:.78rem;background:#dbe6e1}
+.badge.agent{background:#d9e4f6;color:#1d3a6b}
+.pt{width:auto;margin:6px 0}.pt td.n{text-align:right;padding-left:24px}
 .badge.ok{background:#cfe8d9;color:#0f4a2c}.badge.warn{background:#f6d9d3;color:#7a2417}.badge.hold{background:#f3e3b5;color:#5c4210}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;max-width:90vw;padding:12px 18px;border-radius:8px;color:#fff;z-index:50;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 .toast.good{background:var(--ok)}.toast.bad{background:var(--warn)}
@@ -232,12 +234,13 @@ function showTip(td) {
   const b = boatById(td.dataset.b), d = td.dataset.d; if (!b) return;
   const bks = calData.occ.filter(x => x.boat_id === b.id && x.check_in === d);
   const pr = calData.prices.filter(x => x.boat_id === b.id && x.on_date === d);
-  const get = (t, s, a) => { const r = pr.find(x => x.trip_type === t && x.scope === s && x.ac === a); return r ? money(r.price) : '–'; };
+  const ag = me.role === 'agent';
+  const get = (t, s, a) => { const r = pr.find(x => x.trip_type === t && x.scope === s && x.ac === a); return r ? (ag ? money(r.mrp) + '<br><b>' + money(r.price) + '</b>' : money(r.price)) : '–'; };
   const rows = [['full', 'boat', 'Full time, entire boat'], ['full', 'room', 'Full time, one room'], ['day', 'boat', 'Day cruise, entire boat'], ['day', 'room', 'Day cruise, one room']].filter(r => r[1] === 'boat' || b.rooms > 1);
-  const booked = bks.map(x => `<div>${x.ref ? esc(x.ref) + ': ' : ''}${x.scope === 'boat' ? 'Entire boat' : 'Room ' + x.room_no}, ${TRIP[x.trip_type]}${x.ac ? ', AC' : ''}${x.status === 'held' ? ' (hold)' : ''}${x.total !== null && x.total !== undefined ? ': <b>' + money(x.total) + '</b>' : ''}</div>`).join('');
+  const booked = bks.map(x => `<div>${x.ref ? esc(x.ref) + ': ' : ''}${x.scope === 'boat' ? 'Entire boat' : 'Room ' + x.room_no}, ${TRIP[x.trip_type]}${x.ac ? ', AC' : ''}${x.status === 'held' ? ' (hold)' : ''}${x.total !== null && x.total !== undefined ? (me.role === 'agent' && x.mrp != null ? ': MRP ' + money(x.mrp) + ', yours <b>' + money(x.total) + '</b>' : ': <b>' + money(x.total) + '</b>') : ''}</div>`).join('');
   const html = `<div class="tt-h">${esc(b.name)}, ${dayShort(d)} ${fmt(d)}</div>
     ${bks.length ? `<div class="tt-s">Booked${me.role === 'agent' ? '' : ' (price charged)'}</div>${booked}` : ''}
-    <div class="tt-s">${me.role === 'agent' ? 'Your rates' : 'Current rates'}</div>
+    <div class="tt-s">${me.role === 'agent' ? 'Customer price (MRP) and <b>your price</b>' : 'Current rates'}</div>
     ${pr.length ? `<table><thead><tr><th></th><th class="n">Non-AC</th>${b.ac_available ? '<th class="n">AC</th>' : ''}</tr></thead><tbody>${rows.map(r => `<tr><td>${r[2]}</td><td class="n">${get(r[0], r[1], false)}</td>${b.ac_available ? `<td class="n">${get(r[0], r[1], true)}</td>` : ''}</tr>`).join('')}</tbody></table>` : '<div>No prices set for this date.</div>'}`;
   const tip = $('#tip'); tip.innerHTML = html; tip.hidden = false;
   const r = td.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
@@ -249,7 +252,7 @@ async function calGo(d) { if (d) { calFrom = d; await show('cal'); } }
 async function startBooking(boatId, date) { initForm(boatId, date); await show('new'); }
 
 /* ---------- new booking ---------- */
-let f = null, av = null, qt = null, qseq = 0, lastBooking = null, submitting = false;
+let f = null, av = null, qt = null, qmrp = null, qseq = 0, lastBooking = null, submitting = false;
 function initForm(boatId, date) {
   const act = boats.filter(b => b.active);
   f = {boatId: boatId || (act[0] && act[0].id), date: date || todayIST(), scope: 'boat', room: 1, type: 'full', ac: false,
@@ -257,7 +260,7 @@ function initForm(boatId, date) {
 }
 async function refreshQuote() {
   const my = ++qseq; const b = boatById(f.boatId);
-  if (!b || !f.date) { av = null; qt = null; return; }
+  if (!b || !f.date) { av = null; qt = null; qmrp = null; return; }
   if (b.rooms === 1) f.scope = 'boat';
   if (!b.ac_available) f.ac = false;
   const a = await q(sb.rpc('availability', {p_boat: b.id, p_date: f.date}));
@@ -265,8 +268,9 @@ async function refreshQuote() {
   av = a[0] || {whole_free: false, free_rooms: []};
   if (f.scope === 'room' && !av.free_rooms.includes(Number(f.room))) f.room = av.free_rooms[0] || 1;
   const p = await q(sb.rpc('quote', {p_boat: b.id, p_scope: f.scope, p_type: f.type, p_ac: f.ac, p_date: f.date}));
+  const pm = me.role === 'agent' ? await q(sb.rpc('quote_mrp', {p_boat: b.id, p_scope: f.scope, p_type: f.type, p_ac: f.ac, p_date: f.date})) : p;
   if (my !== qseq) return;
-  qt = p;
+  qt = p; qmrp = pm;
 }
 async function vNew() {
   if (!f) initForm();
@@ -312,7 +316,7 @@ function drawNew() {
     <label for="f_notes">Notes</label><input id="f_notes" value="${esc(f.notes)}" oninput="f.notes=this.value">
    </div>
    <div class="card"><h3>Price and payment</h3>
-    ${issue ? `<div class="msg" role="alert">${esc(issue)}</div>` : `<div class="big">${money(qt)}</div><small>${me.role === 'agent' ? 'Agent rate applied. ' : ''}Price for ${fmt(f.date)}.</small>
+    ${issue ? `<div class="msg" role="alert">${esc(issue)}</div>` : `${me.role === 'agent' ? `<table class="pt"><tbody><tr><td>Customer price (MRP)</td><td class="n">${money(qmrp)}</td></tr><tr><td><b>Your agent price</b></td><td class="n"><b>${money(qt)}</b></td></tr><tr><td>Your margin</td><td class="n">${money((qmrp || 0) - (qt || 0))}</td></tr></tbody></table><small>Prices for ${fmt(f.date)}. The guest is charged the customer price; you pay the agent price.</small>` : `<div class="big">${money(qt)}</div><small>Price for ${fmt(f.date)}.</small>`}
     <label for="f_pay">Payment</label><select id="f_pay" onchange="f.pay=this.value;drawNew()">${payOpts}</select>
     ${f.pay !== 'none' ? `<label for="f_method">Received by</label><select id="f_method" onchange="f.method=this.value">${opt('cash', 'Cash', f.method)}${opt('upi', 'UPI', f.method)}${opt('bank_transfer', 'Bank transfer', f.method)}${opt('payment_link', 'Payment link', f.method)}${opt('card', 'Card', f.method)}${opt('other', 'Other', f.method)}</select>` : ''}
     ${f.pay === 'advance' ? `<small>Balance ${money((qt || 0) - adv)} is collected at boarding.</small>` : ''}
@@ -355,6 +359,12 @@ async function loadBookings() {
   drawBookings();
 }
 function bkFilterApply() { bkFilter = {from: val('b_from'), to: val('b_to'), status: val('b_status'), search: val('b_search')}; return loadBookings(); }
+function srcBadge(x) {
+  const who = esc(x.created_by_name || '');
+  if (x.source === 'agent') return `<span class="badge agent">Agent</span><br><small>${who}</small>`;
+  if (x.source === 'online') return '<span class="badge ok">Customer, online</span>';
+  return `<span class="badge">Direct customer</span><br><small>Entered by ${who || x.source}</small>`;
+}
 function statusBadge(x) {
   if (x.status === 'cancelled') return '<span class="badge warn">Cancelled</span>';
   if (x.status === 'expired') return '<span class="badge">Hold expired</span>';
@@ -374,9 +384,9 @@ function drawBookings() {
       <td>${x.scope === 'boat' ? 'Entire boat' : 'Room ' + x.room_no}<br><small>${TRIP[x.trip_type]}${x.ac ? ', AC' : ''}</small></td>
       <td>${fmt(x.check_in)}</td><td>${esc(x.guest_name)}<br><small>${esc(x.phone)} · ${x.guests} guest${x.guests > 1 ? 's' : ''}</small>${x.guest_state ? '<br><small>' + esc(x.guest_state) + '</small>' : ''}${x.guest_dob || x.guest_anniversary ? '<br><small>' + [x.guest_dob ? 'Born ' + fmt(x.guest_dob) : '', x.guest_anniversary ? 'Anniversary ' + fmt(x.guest_anniversary) : ''].filter(Boolean).join(' · ') + '</small>' : ''}</td>
       <td>${x.food === 'veg' ? 'Veg' : 'Non-veg'}${x.decoration !== 'none' ? '<br><small>' + esc(x.decoration) + '</small>' : ''}${x.notes ? '<br><small>' + esc(x.notes) + '</small>' : ''}</td>
-      <td>${money(x.total)}<br><small>Paid ${money(x.paid)}</small></td><td>${x.status === 'cancelled' ? '–' : money(x.total - x.paid)}</td>
+      <td>${x.source === 'agent' && x.mrp != null ? 'MRP ' + money(x.mrp) + '<br><b>' + (staff ? 'Agent price ' : 'Your price ') + money(x.total) + '</b>' : money(x.total)}<br><small>Paid ${money(x.paid)}</small></td><td>${x.status === 'cancelled' ? '–' : money(x.total - x.paid)}</td>
       <td>${statusBadge(x)}${x.cancel_requested && x.status !== 'cancelled' ? '<br><span class="badge warn">Cancel requested</span>' : ''}</td>
-      <td>${esc(x.created_by_name || x.source)}<br><small>${esc(x.source)}</small></td><td>${acts.join(' ')}</td></tr>`;
+      <td>${srcBadge(x)}</td><td>${acts.join(' ')}</td></tr>`;
   }).join('');
   setMain(`<h2>${staff ? 'Bookings' : 'My bookings'}</h2><div class="card">
    <div class="row"><div><label for="b_from">Check-in from</label><input id="b_from" type="date" value="${esc(bkFilter.from)}"></div>
@@ -385,12 +395,12 @@ function drawBookings() {
    <div><label for="b_search">Search name, phone or ref</label><input id="b_search" value="${esc(bkFilter.search)}"></div>
    <button class="btn" onclick="run(bkFilterApply)">Apply</button>
    <button class="btn ghost" onclick="exportCsv()">Download CSV</button></div></div>
-   <div class="card wrap">${bkRows.length ? `<table><thead><tr><th>Ref</th><th>Boat</th><th>What</th><th>Check-in</th><th>Guest</th><th>Food / extras</th><th>Total</th><th>Balance</th><th>Status</th><th>Booked by</th><th></th></tr></thead><tbody>${rows}</tbody></table>${bkRows.length >= 300 ? '<p class="mut">Showing the first 300. Narrow the dates to see more.</p>' : ''}` : '<p class="mut">No bookings match. Change the dates or filters, or create one in New booking.</p>'}</div>`);
+   <div class="card wrap">${bkRows.length ? `<table><thead><tr><th>Ref</th><th>Boat</th><th>What</th><th>Check-in</th><th>Guest</th><th>Food / extras</th><th>Price</th><th>Balance</th><th>Status</th><th>Booked by</th><th></th></tr></thead><tbody>${rows}</tbody></table>${bkRows.length >= 300 ? '<p class="mut">Showing the first 300. Narrow the dates to see more.</p>' : ''}` : '<p class="mut">No bookings match. Change the dates or filters, or create one in New booking.</p>'}</div>`);
 }
 function exportCsv() {
   const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const head = ['Ref','Boat','Scope','Room','Trip','AC','Check-in','Guest','Phone','Email','State','Date of birth','Anniversary','Guests','Food','Decoration','Notes','Total','Paid','Balance','Status','Booked by','Source'];
-  const lines = [head.map(cell).join(',')].concat(bkRows.map(x => [x.ref, (boatById(x.boat_id) || {}).name, x.scope, x.room_no, TRIP[x.trip_type], x.ac ? 'AC' : 'Non-AC', x.check_in, x.guest_name, x.phone, x.email, x.guest_state, x.guest_dob, x.guest_anniversary, x.guests, x.food, x.decoration, x.notes, x.total, x.paid, x.total - x.paid, x.status, x.created_by_name, x.source].map(cell).join(',')));
+  const head = ['Ref','Boat','Scope','Room','Trip','AC','Check-in','Guest','Phone','Email','State','Date of birth','Anniversary','Guests','Food','Decoration','Notes','Total charged','Customer price (MRP)','Paid','Balance','Status','Entered by','Booked via'];
+  const lines = [head.map(cell).join(',')].concat(bkRows.map(x => [x.ref, (boatById(x.boat_id) || {}).name, x.scope, x.room_no, TRIP[x.trip_type], x.ac ? 'AC' : 'Non-AC', x.check_in, x.guest_name, x.phone, x.email, x.guest_state, x.guest_dob, x.guest_anniversary, x.guests, x.food, x.decoration, x.notes, x.total, x.mrp, x.paid, x.total - x.paid, x.status, x.created_by_name, x.source === 'agent' ? 'Agent' : x.source === 'online' ? 'Customer online' : 'Direct customer'].map(cell).join(',')));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], {type: 'text/csv'}));
   a.download = 'bookings.csv'; document.body.appendChild(a); a.click(); a.remove();
 }

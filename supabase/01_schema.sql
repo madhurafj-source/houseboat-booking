@@ -155,6 +155,7 @@ create table public.bookings (
   decoration text not null default 'none' check (decoration in ('none','birthday','honeymoon','other')),
   notes text,
   total numeric not null check (total >= 0),
+  mrp numeric check (mrp is null or mrp >= 0),
   paid numeric not null default 0 check (paid >= 0 and paid <= total),
   status text not null check (status in ('held','confirmed','cancelled','expired')),
   hold_expires_at timestamptz,
@@ -267,18 +268,30 @@ begin
   return public.calc_price(p_boat, p_type, sc, p_ac, p_date, public.my_role() = 'agent');
 end $$;
 
+-- The customer price (MRP): what a walk-in customer pays, with no agent discount
+create function public.quote_mrp(p_boat bigint, p_scope text, p_type text, p_ac boolean, p_date date)
+returns numeric language plpgsql stable security definer set search_path = public as $$
+declare sc text := p_scope; n int;
+begin
+  if public.my_role() is null then raise exception 'Please log in.'; end if;
+  select rooms into n from public.boats where id = p_boat;
+  if n = 1 then sc := 'boat'; end if;
+  return public.calc_price(p_boat, p_type, sc, p_ac, p_date, false);
+end $$;
+
 -- Which rooms are taken, for calendars. Admin, staff and agents.
 -- No guest details. The booking reference and price are included only for
 -- admin and staff, and for an agent's own bookings.
 create function public.occupancy(p_from date, p_to date)
-returns table (boat_id bigint, check_in date, scope text, room_no int, trip_type text, status text, ac boolean, ref text, total numeric)
+returns table (boat_id bigint, check_in date, scope text, room_no int, trip_type text, status text, ac boolean, ref text, total numeric, mrp numeric)
 language plpgsql security definer set search_path = public as $$
 begin
   if public.my_role() is null then raise exception 'Please log in.'; end if;
   perform public.expire_holds();
   return query select b.boat_id, b.check_in, b.scope, b.room_no, b.trip_type, b.status, b.ac,
       case when public.my_role() in ('admin','staff') or b.created_by = auth.uid() then b.ref end,
-      case when public.my_role() in ('admin','staff') or b.created_by = auth.uid() then b.total end
+      case when public.my_role() in ('admin','staff') or b.created_by = auth.uid() then b.total end,
+      case when public.my_role() in ('admin','staff') or b.created_by = auth.uid() then b.mrp end
     from public.bookings b
    where b.check_in between p_from and p_to and b.status in ('held','confirmed');
 end $$;
@@ -286,15 +299,16 @@ end $$;
 -- Prices for every active boat and option over a date range (the calendar hover).
 -- Agents get agent rates. Options with no price are left out.
 create function public.calendar_prices(p_from date, p_to date)
-returns table (boat_id bigint, on_date date, trip_type text, scope text, ac boolean, price numeric)
+returns table (boat_id bigint, on_date date, trip_type text, scope text, ac boolean, price numeric, mrp numeric)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if public.my_role() is null then raise exception 'Please log in.'; end if;
   if p_to < p_from or p_to - p_from > 62 then raise exception 'Choose a date range of up to 62 days.'; end if;
   return query
-    select x.bid, x.dd, x.tt, x.sc, x.acf, x.pr from (
+    select x.bid, x.dd, x.tt, x.sc, x.acf, x.pr, x.mr from (
       select bt.id as bid, g.dd::date as dd, tr.tt, sp.sc, ap.acf,
-             public.calc_price(bt.id, tr.tt, sp.sc, ap.acf, g.dd::date, public.my_role() = 'agent') as pr
+             public.calc_price(bt.id, tr.tt, sp.sc, ap.acf, g.dd::date, public.my_role() = 'agent') as pr,
+             public.calc_price(bt.id, tr.tt, sp.sc, ap.acf, g.dd::date, false) as mr
         from public.boats bt
        cross join generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') as g(dd)
        cross join (values ('full'), ('day')) as tr(tt)
@@ -314,7 +328,7 @@ returns public.bookings language plpgsql security definer set search_path = publ
 declare
   r text := public.my_role();
   b public.boats%rowtype; s public.settings%rowtype; bk public.bookings%rowtype;
-  sc text := p_scope; rm int := p_room; total numeric; paid numeric := 0;
+  sc text := p_scope; rm int := p_room; total numeric; list_price numeric; paid numeric := 0;
   st text; hold timestamptz;
 begin
   if r is null or r not in ('admin','staff','agent') then
@@ -365,6 +379,7 @@ begin
 
   total := public.calc_price(b.id, p_type, sc, p_ac, p_date, r = 'agent');
   if total is null then raise exception 'No price has been set for this option and date, so it cannot be booked.'; end if;
+  list_price := public.calc_price(b.id, p_type, sc, p_ac, p_date, false);
 
   select * into s from public.settings where id = 1;
   if p_payment = 'full' then paid := total;
@@ -373,11 +388,11 @@ begin
   if paid > 0 then st := 'confirmed'; else st := 'held'; hold := now() + make_interval(mins => s.hold_minutes); end if;
 
   insert into public.bookings (ref, boat_id, scope, room_no, trip_type, ac, check_in, guest_name, phone, email,
-      guest_dob, guest_anniversary, guest_state, guests, food, decoration, notes, total, paid, status, hold_expires_at, source, created_by, created_by_name)
+      guest_dob, guest_anniversary, guest_state, guests, food, decoration, notes, total, mrp, paid, status, hold_expires_at, source, created_by, created_by_name)
   values ('HB' || nextval('public.booking_ref_seq'), b.id, sc, rm, p_type, coalesce(p_ac,false), p_date,
       trim(p_name), trim(p_phone), nullif(trim(coalesce(p_email,'')),''),
       p_dob, p_anniversary, nullif(trim(coalesce(p_state,'')),''), p_guests, p_food, coalesce(p_decor,'none'),
-      nullif(trim(coalesce(p_notes,'')),''), total, paid, st, hold, r, auth.uid(),
+      nullif(trim(coalesce(p_notes,'')),''), total, list_price, paid, st, hold, r, auth.uid(),
       (select coalesce(full_name, email) from public.profiles where id = auth.uid()))
   returning * into bk;
 
@@ -502,6 +517,7 @@ revoke execute on all functions in schema public from public, anon, authenticate
 grant execute on function public.my_role() to authenticated;
 grant execute on function public.availability(bigint, date) to anon, authenticated;
 grant execute on function public.quote(bigint, text, text, boolean, date) to anon, authenticated;
+grant execute on function public.quote_mrp(bigint, text, text, boolean, date) to authenticated;
 grant execute on function public.occupancy(date, date) to authenticated;
 grant execute on function public.calendar_prices(date, date) to authenticated;
 grant execute on function public.create_booking(bigint, text, int, text, boolean, date, text, text, text, int, text, text, text, text, text, date, date, text) to authenticated;
