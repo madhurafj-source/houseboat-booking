@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Office – Houseboat bookings</title>
+<style>
+:root{color-scheme:light;--bg:#e9f0ec;--card:#fbfdfb;--ink:#12302d;--mut:#566c68;--line:#cbd9d3;--acc:#0d5c63;--accink:#fff;--brass:#b27a1f;--warn:#a33a2a;--ok:#1c7048;--free:#d7ebdc;--part:#f3e3b5;--full:#efc9c1;--head:#0b2e33}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3{font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;margin:0 0 .5em;line-height:1.2}
+h2{font-size:1.4rem}h3{font-size:1.1rem}
+header.top{background:var(--head);color:#fff;border-bottom:4px solid var(--brass);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:12px 20px}
+header.top .brand{font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:1.25rem;font-weight:700}
+header.top .who{display:flex;align-items:center;gap:10px;font-size:.9rem}
+.role{background:var(--brass);color:#fff;border-radius:4px;padding:1px 8px;font-size:.8rem}
+nav.tabs{display:flex;gap:2px;padding:0 16px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto}
+nav.tabs button{border:0;background:none;color:var(--mut);padding:12px 14px;font:inherit;cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent}
+nav.tabs button.on{color:var(--acc);border-bottom-color:var(--acc);font-weight:600}
+main{max-width:1180px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start}
+.grid .card{margin-bottom:0}
+label{display:block;font-size:.85rem;color:var(--mut);margin:10px 0 3px}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid #9fb4ad;border-radius:6px;background:#fff;color:var(--ink);font:inherit}
+input[type=checkbox]{width:auto;margin-right:6px}
+label.chk{display:flex;align-items:center;color:var(--ink);font-size:1rem;margin:10px 0}
+:focus-visible{outline:3px solid var(--brass);outline-offset:1px}
+.btn{background:var(--acc);color:var(--accink);border:0;padding:10px 18px;border-radius:6px;font:inherit;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sm{padding:4px 10px;font-size:.85rem}
+.btn.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+.btn.red{background:var(--warn)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:120px}
+.row>.btn{flex:0 0 auto}
+.mut{color:var(--mut)}small{color:var(--mut)}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut);white-space:nowrap}
+.badge{display:inline-block;border-radius:4px;padding:1px 7px;font-size:.78rem;background:#dbe6e1}
+.badge.ok{background:#cfe8d9;color:#0f4a2c}.badge.warn{background:#f6d9d3;color:#7a2417}.badge.hold{background:#f3e3b5;color:#5c4210}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;max-width:90vw;padding:12px 18px;border-radius:8px;color:#fff;z-index:50;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.toast.good{background:var(--ok)}.toast.bad{background:var(--warn)}
+.msg{padding:10px 12px;border-radius:6px;margin:10px 0;background:#f6d9d3;color:#7a2417}
+.msg.good{background:#cfe8d9;color:#0f4a2c}
+.big{font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:1.9rem;font-weight:700}
+dialog{border:1px solid var(--line);border-radius:10px;padding:20px;max-width:460px;width:92vw;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(5,25,28,.55)}
+.login{max-width:380px;margin:8vh auto;padding:0 16px}
+.cal td,.cal th{text-align:center;padding:4px;white-space:nowrap}
+.cal td.boat,.cal th.boat{text-align:left;position:sticky;left:0;background:var(--card);font-weight:600}
+.cal button{width:100%;min-width:64px;border:1px solid var(--line);border-radius:5px;padding:7px 2px;font:inherit;font-size:.8rem;cursor:pointer;color:var(--ink)}
+.cal button.free{background:var(--free)}.cal button.part{background:var(--part)}.cal button.full{background:var(--full)}
+.cal button:disabled{opacity:.45;cursor:not-allowed}
+.legend span{display:inline-block;padding:2px 10px;border-radius:4px;margin-right:8px;font-size:.82rem}
+.thumb{width:100%;height:130px;object-fit:cover;border-radius:6px;background:#cfe0da;display:block;margin-bottom:10px}
+.noimg{height:130px;border-radius:6px;background:#cfe0da;display:flex;align-items:center;justify-content:center;color:var(--mut);margin-bottom:10px;font-size:.9rem}
+.stat{font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:1.6rem;font-weight:700}
+@media (max-width:600px){main{padding:12px}.big{font-size:1.5rem}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<dialog id="dlg"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+"use strict";
+const CFG = window.APP_CONFIG || {};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+const todayIST = () => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'});
+const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const fmt = s => new Date(s + 'T00:00:00Z').toLocaleDateString('en-IN', {day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'});
+const dayShort = s => new Date(s + 'T00:00:00Z').toLocaleDateString('en-IN', {weekday: 'short', timeZone: 'UTC'});
+const dayNum = s => new Date(s + 'T00:00:00Z').toLocaleDateString('en-IN', {day: '2-digit', month: 'short', timeZone: 'UTC'});
+const WEEKDAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const TRIP = {full: 'Full time', day: 'Day cruise'};
+
+let sb, me = null, boats = [], settings = null, tab = 'cal';
+const NAV = {
+  admin: [['cal','Calendar'],['new','New booking'],['bk','Bookings'],['boats','Boats'],['prices','Prices'],['rules','Seasons & settings'],['team','Team'],['rep','Reports']],
+  staff: [['cal','Calendar'],['new','New booking'],['bk','Bookings']],
+  agent: [['cal','Calendar'],['new','New booking'],['bk','My bookings']]
+};
+const isStaff = () => me && (me.role === 'admin' || me.role === 'staff');
+const boatById = id => boats.find(b => b.id == id);
+
+/* ---------- helpers ---------- */
+function niceErr(m) {
+  m = String(m || 'Something went wrong.');
+  if (/boats_name_uq/.test(m)) return 'A boat with this name already exists.';
+  if (/exclusion constraint/.test(m)) return 'Those dates overlap another season.';
+  if (/bookings_live_slot/.test(m)) return 'Someone just booked that. Pick another option.';
+  if (/row-level security|permission denied/i.test(m)) return 'You do not have permission to do that.';
+  if (/JWT expired|jwt/i.test(m)) return 'Your session expired. Please sign in again.';
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'Cannot reach the server. Check your internet connection.';
+  return m;
+}
+async function q(p) { const r = await p; if (r.error) throw new Error(niceErr(r.error.message)); return r.data; }
+let toastTimer;
+function toast(m, kind) {
+  const t = $('#toast'); t.textContent = m; t.className = 'toast ' + (kind || 'good'); t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, kind === 'bad' ? 9000 : 4500);
+}
+function run(fn, ...a) { Promise.resolve().then(() => fn(...a)).catch(e => toast(niceErr(e.message), 'bad')); }
+function openDlg(html) { const d = $('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); }
+function closeDlg() { const d = $('#dlg'); if (d.open) d.close(); }
+const val = id => { const e = document.getElementById(id); return e ? e.value : ''; };
+const num = id => Number(val(id));
+const chk = id => { const e = document.getElementById(id); return !!(e && e.checked); };
+const opt = (v, label, cur) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(label)}</option>`;
+const setMain = html => { $('#main').innerHTML = html; };
+
+/* ---------- start ---------- */
+async function boot() {
+  if (!CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY) {
+    $('#root').innerHTML = `<div class="login"><div class="card"><h2>Setup needed</h2><p>Open <b>config.js</b> in your GitHub repository and paste your Supabase project URL and anon key. The setup guide explains where to find them.</p></div></div>`;
+    return;
+  }
+  if (!window.supabase) { $('#root').innerHTML = `<div class="login"><div class="card"><h2>Cannot load</h2><p>The page could not load a required library. Check your internet connection and refresh.</p></div></div>`; return; }
+  sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') setTimeout(showLogin, 0); });
+  const {data} = await sb.auth.getSession();
+  if (data.session) await afterLogin(); else showLogin();
+}
+function showLogin(errMsg) {
+  me = null;
+  $('#root').innerHTML = `<div class="login"><div class="card">
+    <h2>${esc(CFG.BRAND_NAME || 'Houseboats')} office</h2>
+    <p class="mut">Sign in with the email and password your admin gave you.</p>
+    ${errMsg ? `<div class="msg" role="alert">${esc(errMsg)}</div>` : ''}
+    <form onsubmit="event.preventDefault();run(doLogin)">
+      <label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
+      <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+      <p><button class="btn" id="loginBtn">Sign in</button></p>
+    </form>
+    <small>Forgot your password? Ask your admin to reset it.</small></div></div>`;
+}
+async function doLogin() {
+  const b = $('#loginBtn'); b.disabled = true;
+  const {error} = await sb.auth.signInWithPassword({email: val('em').trim(), password: val('pw')});
+  if (error) { showLogin(/invalid/i.test(error.message) ? 'Wrong email or password.' : niceErr(error.message)); return; }
+  await afterLogin();
+}
+async function afterLogin() {
+  const {data: u} = await sb.auth.getUser();
+  if (!u || !u.user) { showLogin(); return; }
+  const {data: p, error} = await sb.from('profiles').select('*').eq('id', u.user.id).maybeSingle();
+  if (error || !p) { showLogin('Your account is not set up yet. Ask your admin.'); await sb.auth.signOut(); return; }
+  me = p;
+  if (p.role === 'pending' || !p.active) {
+    $('#root').innerHTML = `<div class="login"><div class="card"><h2>Waiting for approval</h2><p>Your account (${esc(p.email)}) has no access yet. Ask the admin to give you a role and then sign in again.</p><button class="btn ghost" onclick="run(signOut)">Sign out</button></div></div>`;
+    return;
+  }
+  await loadBase();
+  tab = 'cal';
+  $('#root').innerHTML = `<header class="top"><div class="brand">${esc(CFG.BRAND_NAME || 'Houseboats')}</div>
+    <div class="who"><span>${esc(me.full_name || me.email)}</span><span class="role">${esc(me.role)}</span><button class="btn sm ghost" style="color:#fff;border-color:#fff" onclick="run(signOut)">Sign out</button></div></header>
+    <nav class="tabs" id="nav" aria-label="Sections"></nav><main id="main"></main>`;
+  await show('cal');
+}
+async function signOut() { await sb.auth.signOut(); }
+async function loadBase() {
+  boats = await q(sb.from('boats').select('*').order('name'));
+  settings = await q(sb.from('settings').select('*').eq('id', 1).single());
+}
+async function show(t, arg) {
+  tab = t;
+  $('#nav').innerHTML = NAV[me.role].map(x => `<button class="${x[0] === tab ? 'on' : ''}" ${x[0] === tab ? 'aria-current="page"' : ''} onclick="run(show,'${x[0]}')">${x[1]}</button>`).join('');
+  setMain('<p class="mut">Loading…</p>');
+  const views = {cal: vCal, 'new': vNew, bk: vBookings, boats: vBoats, prices: vPrices, rules: vRules, team: vTeam, rep: vReports};
+  try { await views[t](arg); } catch (e) { setMain(`<div class="msg" role="alert">${esc(niceErr(e.message))}</div>`); }
+}
+
+/* ---------- calendar ---------- */
+let calFrom = null;
+async function vCal() {
+  if (!calFrom) calFrom = todayIST();
+  const to = addDays(calFrom, 13);
+  const occ = await q(sb.rpc('occupancy', {p_from: calFrom, p_to: to}));
+  const act = boats.filter(b => b.active);
+  const days = Array.from({length: 14}, (_, i) => addDays(calFrom, i));
+  const today = todayIST();
+  const head = days.map(d => `<th scope="col">${dayShort(d)}<br>${dayNum(d)}</th>`).join('');
+  const rows = act.map(b => {
+    const cells = days.map(d => {
+      const o = occ.filter(x => x.boat_id === b.id && x.check_in === d);
+      const whole = o.some(x => x.scope === 'boat');
+      const n = o.filter(x => x.scope === 'room').length;
+      const hold = o.some(x => x.status === 'held');
+      const past = d < today && me.role !== 'admin';
+      let cls = 'free', txt = 'Free';
+      if (whole) { cls = 'full'; txt = 'Booked'; }
+      else if (n > 0) { cls = n >= b.rooms ? 'full' : 'part'; txt = n >= b.rooms ? 'Full' : `${n}/${b.rooms} rooms`; }
+      if (hold) txt += ' (hold)';
+      return `<td><button class="${cls}" ${past ? 'disabled' : ''} onclick="run(startBooking,${b.id},'${d}')" aria-label="${esc(b.name)} ${fmt(d)}: ${esc(txt)}">${esc(txt)}</button></td>`;
+    }).join('');
+    return `<tr><td class="boat">${esc(b.name)}<br><small>${b.rooms} room${b.rooms > 1 ? 's' : ''}${b.ac_available ? ', AC' : ''}</small></td>${cells}</tr>`;
+  }).join('');
+  setMain(`<h2>Calendar</h2><div class="card">
+    <div class="row"><div><label for="calFrom">Start date</label><input id="calFrom" type="date" value="${calFrom}" onchange="run(calGo,this.value)"></div>
+    <button class="btn ghost" onclick="run(calGo,'${addDays(calFrom, -14)}')">Previous 14 days</button>
+    <button class="btn ghost" onclick="run(calGo,'${today}')">Today</button>
+    <button class="btn ghost" onclick="run(calGo,'${addDays(calFrom, 14)}')">Next 14 days</button></div>
+    <p class="legend"><span style="background:var(--free)">Free</span><span style="background:var(--part)">Some rooms booked</span><span style="background:var(--full)">Not available</span></p>
+    <div class="wrap"><table class="cal"><thead><tr><th class="boat" scope="col">Boat</th>${head}</tr></thead><tbody>${rows || '<tr><td>No boats yet.</td></tr>'}</tbody></table></div>
+    <small>Select a cell to start a booking for that boat and date.</small></div>`);
+}
+async function calGo(d) { if (d) { calFrom = d; await show('cal'); } }
+async function startBooking(boatId, date) { initForm(boatId, date); await show('new'); }
+
+/* ---------- new booking ---------- */
+let f = null, av = null, qt = null, qseq = 0, lastBooking = null, submitting = false;
+function initForm(boatId, date) {
+  const act = boats.filter(b => b.active);
+  f = {boatId: boatId || (act[0] && act[0].id), date: date || todayIST(), scope: 'boat', room: 1, type: 'full', ac: false,
+       name: '', phone: '', email: '', guests: 2, food: 'veg', decor: 'none', notes: '', pay: 'advance', method: 'cash'};
+}
+async function refreshQuote() {
+  const my = ++qseq; const b = boatById(f.boatId);
+  if (!b || !f.date) { av = null; qt = null; return; }
+  if (b.rooms === 1) f.scope = 'boat';
+  if (!b.ac_available) f.ac = false;
+  const a = await q(sb.rpc('availability', {p_boat: b.id, p_date: f.date}));
+  if (my !== qseq) return;
+  av = a[0] || {whole_free: false, free_rooms: []};
+  if (f.scope === 'room' && !av.free_rooms.includes(Number(f.room))) f.room = av.free_rooms[0] || 1;
+  const p = await q(sb.rpc('quote', {p_boat: b.id, p_scope: f.scope, p_type: f.type, p_ac: f.ac, p_date: f.date}));
+  if (my !== qseq) return;
+  qt = p;
+}
+async function vNew() {
+  if (!f) initForm();
+  lastBooking = null;
+  await refreshQuote();
+  drawNew();
+}
+async function chg(k, v) { f[k] = v; lastBooking = null; await refreshQuote(); drawNew(); }
+function drawNew() {
+  const b = boatById(f.boatId);
+  const act = boats.filter(x => x.active);
+  if (!b) { setMain('<h2>New booking</h2><div class="card">Add a boat first (admin).</div>'); return; }
+  const rooms = av ? av.free_rooms : [];
+  let issue = '';
+  if (!f.date) issue = 'Choose a check-in date.';
+  else if (f.date < todayIST() && me.role !== 'admin') issue = 'Choose today or a future date.';
+  else if (f.scope === 'boat' && av && !av.whole_free) issue = rooms.length ? 'The entire boat is not available on this date because a room is already booked.' : 'This boat is fully booked on this date.';
+  else if (f.scope === 'room' && av && !rooms.length) issue = 'No rooms are free on this date.';
+  else if (qt === null || qt === undefined) issue = 'No price has been set for this option and date, so it cannot be booked.';
+  const adv = Math.round((qt || 0) * settings.advance_pct / 100);
+  const payOpts = `${opt('advance', `Advance ${settings.advance_pct}% (${money(adv)})`, f.pay)}${opt('full', `Paid in full (${money(qt || 0)})`, f.pay)}${opt('none', `Not paid. Hold for ${settings.hold_minutes} minutes`, f.pay)}`;
+  setMain(`<h2>New booking</h2>
+  ${lastBooking ? `<div class="msg good" role="status"><b>Booking ${esc(lastBooking.ref)} saved.</b> ${esc(lastBooking.guest_name)}, ${fmt(lastBooking.check_in)}. Total ${money(lastBooking.total)}, received ${money(lastBooking.paid)}, balance ${money(lastBooking.total - lastBooking.paid)}${lastBooking.status === 'held' ? `. Held until ${new Date(lastBooking.hold_expires_at).toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit'})} unless payment is recorded` : ''}.</div>` : ''}
+  <div class="grid">
+   <div class="card"><h3>Trip</h3>
+    <label for="f_date">Check-in date</label><input id="f_date" type="date" value="${f.date}" onchange="run(chg,'date',this.value)">
+    <label for="f_boat">Boat</label><select id="f_boat" onchange="run(chg,'boatId',Number(this.value))">${act.map(x => opt(x.id, `${x.name} (${x.rooms} room${x.rooms > 1 ? 's' : ''}${x.ac_available ? ', AC available' : ''})`, f.boatId)).join('')}</select>
+    <label for="f_type">Trip type</label><select id="f_type" onchange="run(chg,'type',this.value)">${opt('full', 'Full time (11 AM to 9 AM next day)', f.type)}${opt('day', 'Day cruise (11 AM to 6 PM)', f.type)}</select>
+    ${b.rooms > 1 ? `<label for="f_scope">Book</label><select id="f_scope" onchange="run(chg,'scope',this.value)">${opt('boat', 'Entire boat', f.scope)}${opt('room', `Single room (${rooms.length} free)`, f.scope)}</select>` : ''}
+    ${f.scope === 'room' && rooms.length && b.rooms > 1 ? `<label for="f_room">Room</label><select id="f_room" onchange="run(chg,'room',Number(this.value))">${rooms.map(r => opt(r, 'Room ' + r, f.room)).join('')}</select>` : ''}
+    ${b.ac_available ? `<label for="f_ac">Cooling</label><select id="f_ac" onchange="run(chg,'ac',this.value==='ac')">${opt('non', 'Non-AC', f.ac ? 'ac' : 'non')}${opt('ac', 'AC', f.ac ? 'ac' : 'non')}</select>` : ''}
+   </div>
+   <div class="card"><h3>Guest</h3>
+    <label for="f_name">Name</label><input id="f_name" value="${esc(f.name)}" oninput="f.name=this.value" autocomplete="off">
+    <label for="f_phone">Phone</label><input id="f_phone" type="tel" value="${esc(f.phone)}" oninput="f.phone=this.value" autocomplete="off">
+    <label for="f_email">Email (optional)</label><input id="f_email" type="email" value="${esc(f.email)}" oninput="f.email=this.value" autocomplete="off">
+    <div class="row"><div><label for="f_guests">Guests</label><input id="f_guests" type="number" min="1" value="${f.guests}" oninput="f.guests=this.value"></div>
+    <div><label for="f_food">Food</label><select id="f_food" onchange="f.food=this.value">${opt('veg', 'Veg', f.food)}${opt('nonveg', 'Non-veg', f.food)}</select></div></div>
+    <label for="f_decor">Special decoration</label><select id="f_decor" onchange="f.decor=this.value">${opt('none', 'None', f.decor)}${opt('birthday', 'Birthday', f.decor)}${opt('honeymoon', 'Honeymoon', f.decor)}${opt('other', 'Other (describe in notes)', f.decor)}</select>
+    <label for="f_notes">Notes</label><input id="f_notes" value="${esc(f.notes)}" oninput="f.notes=this.value">
+   </div>
+   <div class="card"><h3>Price and payment</h3>
+    ${issue ? `<div class="msg" role="alert">${esc(issue)}</div>` : `<div class="big">${money(qt)}</div><small>${me.role === 'agent' ? 'Agent rate applied. ' : ''}Price for ${fmt(f.date)}.</small>
+    <label for="f_pay">Payment</label><select id="f_pay" onchange="f.pay=this.value;drawNew()">${payOpts}</select>
+    ${f.pay !== 'none' ? `<label for="f_method">Received by</label><select id="f_method" onchange="f.method=this.value">${opt('cash', 'Cash', f.method)}${opt('upi', 'UPI', f.method)}${opt('bank_transfer', 'Bank transfer', f.method)}${opt('payment_link', 'Payment link', f.method)}${opt('card', 'Card', f.method)}${opt('other', 'Other', f.method)}</select>` : ''}
+    ${f.pay === 'advance' ? `<small>Balance ${money((qt || 0) - adv)} is collected at boarding.</small>` : ''}
+    <p><button class="btn" id="saveBtn" onclick="run(submitBooking)">Save booking</button></p>`}
+   </div>
+  </div>`);
+}
+async function submitBooking() {
+  if (submitting) return; submitting = true;
+  const btn = $('#saveBtn'); if (btn) btn.disabled = true;
+  try {
+    const b = boatById(f.boatId);
+    const r = await q(sb.rpc('create_booking', {
+      p_boat: b.id, p_scope: f.scope, p_room: f.scope === 'room' ? Number(f.room) : null, p_type: f.type, p_ac: f.ac, p_date: f.date,
+      p_name: f.name, p_phone: f.phone, p_email: f.email || null, p_guests: Number(f.guests), p_food: f.food, p_decor: f.decor,
+      p_notes: f.notes || null, p_payment: f.pay, p_method: f.pay === 'none' ? null : f.method}));
+    lastBooking = r; f.name = ''; f.phone = ''; f.email = ''; f.notes = ''; f.guests = 2; f.decor = 'none';
+    await refreshQuote(); drawNew(); window.scrollTo(0, 0);
+  } catch (e) { toast(niceErr(e.message), 'bad'); await refreshQuote().catch(() => {}); drawNew(); }
+  finally { submitting = false; }
+}
+
+/* ---------- bookings list ---------- */
+let bkFilter = {from: null, to: '', status: 'live', search: ''}, bkRows = [];
+async function vBookings() {
+  if (!bkFilter.from) bkFilter.from = todayIST();
+  await loadBookings();
+}
+async function loadBookings() {
+  let qy = sb.from('bookings').select('*').order('check_in', {ascending: true}).order('id').limit(300);
+  const F = bkFilter;
+  if (F.from) qy = qy.gte('check_in', F.from);
+  if (F.to) qy = qy.lte('check_in', F.to);
+  if (F.status === 'live') qy = qy.in('status', ['held', 'confirmed']);
+  if (F.status === 'closed') qy = qy.in('status', ['cancelled', 'expired']);
+  const s = F.search.replace(/[,()%*\\]/g, ' ').trim();
+  if (s) qy = qy.or(`guest_name.ilike.%${s}%,phone.ilike.%${s}%,ref.ilike.%${s}%`);
+  bkRows = await q(qy);
+  drawBookings();
+}
+function bkFilterApply() { bkFilter = {from: val('b_from'), to: val('b_to'), status: val('b_status'), search: val('b_search')}; return loadBookings(); }
+function statusBadge(x) {
+  if (x.status === 'cancelled') return '<span class="badge warn">Cancelled</span>';
+  if (x.status === 'expired') return '<span class="badge">Hold expired</span>';
+  if (x.status === 'held') return `<span class="badge hold">Held until ${new Date(x.hold_expires_at).toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit'})}</span>`;
+  return x.total - x.paid > 0 ? '<span class="badge hold">Balance due</span>' : '<span class="badge ok">Paid</span>';
+}
+function drawBookings() {
+  const staff = isStaff();
+  const rows = bkRows.map(x => {
+    const b = boatById(x.boat_id); const live = x.status === 'held' || x.status === 'confirmed';
+    const acts = [];
+    if (staff && live && x.total - x.paid > 0) acts.push(`<button class="btn sm" onclick="run(payDlg,${x.id})">Add payment</button>`);
+    if (staff) acts.push(`<button class="btn sm ghost" onclick="run(editDlg,${x.id})">Edit</button>`);
+    if (staff && live) acts.push(`<button class="btn sm red" onclick="run(cancelDlg,${x.id})">Cancel</button>`);
+    if (!staff && live && !x.cancel_requested) acts.push(`<button class="btn sm ghost" onclick="run(askCancel,${x.id})">Ask to cancel</button>`);
+    return `<tr><td>${esc(x.ref)}</td><td>${esc(b ? b.name : x.boat_id)}</td>
+      <td>${x.scope === 'boat' ? 'Entire boat' : 'Room ' + x.room_no}<br><small>${TRIP[x.trip_type]}${x.ac ? ', AC' : ''}</small></td>
+      <td>${fmt(x.check_in)}</td><td>${esc(x.guest_name)}<br><small>${esc(x.phone)} · ${x.guests} guest${x.guests > 1 ? 's' : ''}</small></td>
+      <td>${x.food === 'veg' ? 'Veg' : 'Non-veg'}${x.decoration !== 'none' ? '<br><small>' + esc(x.decoration) + '</small>' : ''}${x.notes ? '<br><small>' + esc(x.notes) + '</small>' : ''}</td>
+      <td>${money(x.total)}<br><small>Paid ${money(x.paid)}</small></td><td>${x.status === 'cancelled' ? '–' : money(x.total - x.paid)}</td>
+      <td>${statusBadge(x)}${x.cancel_requested && x.status !== 'cancelled' ? '<br><span class="badge warn">Cancel requested</span>' : ''}</td>
+      <td>${esc(x.created_by_name || x.source)}<br><small>${esc(x.source)}</small></td><td>${acts.join(' ')}</td></tr>`;
+  }).join('');
+  setMain(`<h2>${staff ? 'Bookings' : 'My bookings'}</h2><div class="card">
+   <div class="row"><div><label for="b_from">Check-in from</label><input id="b_from" type="date" value="${esc(bkFilter.from)}"></div>
+   <div><label for="b_to">to</label><input id="b_to" type="date" value="${esc(bkFilter.to)}"></div>
+   <div><label for="b_status">Show</label><select id="b_status">${opt('live', 'Active bookings', bkFilter.status)}${opt('closed', 'Cancelled and expired', bkFilter.status)}${opt('all', 'Everything', bkFilter.status)}</select></div>
+   <div><label for="b_search">Search name, phone or ref</label><input id="b_search" value="${esc(bkFilter.search)}"></div>
+   <button class="btn" onclick="run(bkFilterApply)">Apply</button>
+   <button class="btn ghost" onclick="exportCsv()">Download CSV</button></div></div>
+   <div class="card wrap">${bkRows.length ? `<table><thead><tr><th>Ref</th><th>Boat</th><th>What</th><th>Check-in</th><th>Guest</th><th>Food / extras</th><th>Total</th><th>Balance</th><th>Status</th><th>Booked by</th><th></th></tr></thead><tbody>${rows}</tbody></table>${bkRows.length >= 300 ? '<p class="mut">Showing the first 300. Narrow the dates to see more.</p>' : ''}` : '<p class="mut">No bookings match. Change the dates or filters, or create one in New booking.</p>'}</div>`);
+}
+function exportCsv() {
+  const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const head = ['Ref','Boat','Scope','Room','Trip','AC','Check-in','Guest','Phone','Email','Guests','Food','Decoration','Notes','Total','Paid','Balance','Status','Booked by','Source'];
+  const lines = [head.map(cell).join(',')].concat(bkRows.map(x => [x.ref, (boatById(x.boat_id) || {}).name, x.scope, x.room_no, TRIP[x.trip_type], x.ac ? 'AC' : 'Non-AC', x.check_in, x.guest_name, x.phone, x.email, x.guests, x.food, x.decoration, x.notes, x.total, x.paid, x.total - x.paid, x.status, x.created_by_name, x.source].map(cell).join(',')));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], {type: 'text/csv'}));
+  a.download = 'bookings.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+const bk = id => bkRows.find(x => x.id === id);
+function payDlg(id) {
+  const x = bk(id); const bal = x.total - x.paid;
+  openDlg(`<h3>Add payment, ${esc(x.ref)}</h3><p class="mut">${esc(x.guest_name)}. Balance due ${money(bal)}.</p>
+   <form onsubmit="event.preventDefault();run(savePay,${id})"><label for="p_amt">Amount received (₹)</label><input id="p_amt" type="number" min="1" max="${bal}" value="${bal}" required>
+   <label for="p_m">Received by</label><select id="p_m">${opt('cash', 'Cash', 'cash')}${opt('upi', 'UPI', '')}${opt('bank_transfer', 'Bank transfer', '')}${opt('payment_link', 'Payment link', '')}${opt('card', 'Card', '')}${opt('other', 'Other', '')}</select>
+   <p class="row"><button class="btn" id="dlgSave">Save payment</button><button type="button" class="btn ghost" onclick="closeDlg()">Close</button></p></form>`);
+}
+async function savePay(id) { $('#dlgSave').disabled = true; try { await q(sb.rpc('record_payment', {p_booking: id, p_amount: num('p_amt'), p_method: val('p_m')})); closeDlg(); toast('Payment saved.'); await loadBookings(); } catch (e) { $('#dlgSave').disabled = false; throw e; } }
+function cancelDlg(id) {
+  const x = bk(id);
+  openDlg(`<h3>Cancel ${esc(x.ref)}?</h3><p class="mut">${esc(x.guest_name)}, ${fmt(x.check_in)}. The boat or room becomes free again. Any refund must be handled separately for now.</p>
+   <form onsubmit="event.preventDefault();run(doCancel,${id})"><label for="c_r">Reason (optional)</label><input id="c_r">
+   <p class="row"><button class="btn red" id="dlgSave">Cancel booking</button><button type="button" class="btn ghost" onclick="closeDlg()">Keep booking</button></p></form>`);
+}
+async function doCancel(id) { $('#dlgSave').disabled = true; try { await q(sb.rpc('cancel_booking', {p_booking: id, p_reason: val('c_r')})); closeDlg(); toast('Booking cancelled.'); await loadBookings(); } catch (e) { $('#dlgSave').disabled = false; throw e; } }
+async function askCancel(id) { await q(sb.rpc('request_cancel', {p_booking: id})); toast('Cancellation request sent to the office.'); await loadBookings(); }
+function editDlg(id) {
+  const x = bk(id);
+  openDlg(`<h3>Edit guest details, ${esc(x.ref)}</h3><p class="mut">To change the boat, room or date, cancel and create a new booking.</p>
+   <form onsubmit="event.preventDefault();run(saveEdit,${id})">
+   <label for="e_n">Name</label><input id="e_n" value="${esc(x.guest_name)}" required>
+   <label for="e_p">Phone</label><input id="e_p" value="${esc(x.phone)}" required>
+   <label for="e_e">Email</label><input id="e_e" type="email" value="${esc(x.email)}">
+   <div class="row"><div><label for="e_g">Guests</label><input id="e_g" type="number" min="1" value="${x.guests}"></div><div><label for="e_f">Food</label><select id="e_f">${opt('veg', 'Veg', x.food)}${opt('nonveg', 'Non-veg', x.food)}</select></div></div>
+   <label for="e_d">Special decoration</label><select id="e_d">${opt('none', 'None', x.decoration)}${opt('birthday', 'Birthday', x.decoration)}${opt('honeymoon', 'Honeymoon', x.decoration)}${opt('other', 'Other', x.decoration)}</select>
+   <label for="e_o">Notes</label><input id="e_o" value="${esc(x.notes)}">
+   <p class="row"><button class="btn" id="dlgSave">Save</button><button type="button" class="btn ghost" onclick="closeDlg()">Close</button></p></form>`);
+}
+async function saveEdit(id) {
+  $('#dlgSave').disabled = true;
+  try { await q(sb.rpc('update_guest_details', {p_booking: id, p_name: val('e_n'), p_phone: val('e_p'), p_email: val('e_e') || null, p_guests: num('e_g'), p_food: val('e_f'), p_decor: val('e_d'), p_notes: val('e_o') || null})); closeDlg(); toast('Saved.'); await loadBookings(); }
+  catch (e) { $('#dlgSave').disabled = false; throw e; }
+}
+
+/* ---------- boats (admin) ---------- */
+async function vBoats() {
+  boats = await q(sb.from('boats').select('*').order('name'));
+  const cards = boats.map(b => `<div class="card">${b.photo_url ? `<img class="thumb" src="${esc(b.photo_url)}" alt="${esc(b.name)}">` : '<div class="noimg">No photo yet</div>'}
+    <h3>${esc(b.name)} ${b.active ? '' : '<span class="badge">Hidden</span>'}</h3>
+    <p class="mut">${b.rooms} room${b.rooms > 1 ? 's' : ''} · ${b.ac_available ? 'AC available (premium)' : 'Non-AC only'}</p>
+    <button class="btn sm ghost" onclick="run(boatDlg,${b.id})">Edit</button></div>`).join('');
+  setMain(`<h2>Boats</h2><div class="card"><h3>Add a boat</h3>
+   <form class="row" onsubmit="event.preventDefault();run(addBoat)"><div><label for="nb">Boat name</label><input id="nb" required></div>
+   <div><label for="nr">Rooms (1 to 15)</label><input id="nr" type="number" min="1" max="15" value="2" required></div>
+   <div><label for="na">AC available</label><select id="na">${opt('0', 'No', '0')}${opt('1', 'Yes (premium boat)', '0')}</select></div>
+   <button class="btn">Add boat</button></form><small>After adding a boat, set its prices in Prices. It cannot be booked until a price exists.</small></div>
+   <div class="grid">${cards || '<p class="mut">No boats yet.</p>'}</div>`);
+}
+async function addBoat() {
+  await q(sb.from('boats').insert({name: val('nb').trim(), rooms: num('nr'), ac_available: val('na') === '1'}));
+  toast('Boat added. Now set its prices.'); await show('boats');
+}
+function boatDlg(id) {
+  const b = boatById(id);
+  openDlg(`<h3>Edit ${esc(b.name)}</h3>
+   ${b.photo_url ? `<img class="thumb" id="bphoto" src="${esc(b.photo_url)}" alt="">` : '<div class="noimg" id="bphotoEmpty">No photo yet</div>'}
+   <label for="bp">Photo (JPG, PNG or WebP, up to 5 MB)</label><input id="bp" type="file" accept="image/jpeg,image/png,image/webp" onchange="run(uploadPhoto,${id})">
+   <form onsubmit="event.preventDefault();run(saveBoat,${id})">
+   <label for="bn">Boat name</label><input id="bn" value="${esc(b.name)}" required>
+   <label for="br">Rooms (1 to 15)</label><input id="br" type="number" min="1" max="15" value="${b.rooms}" required>
+   <label class="chk"><input id="ba" type="checkbox" ${b.ac_available ? 'checked' : ''}>AC available (premium boat)</label>
+   <label class="chk"><input id="bv" type="checkbox" ${b.active ? 'checked' : ''}>Show for booking</label>
+   <label for="bd">Description</label><textarea id="bd" rows="3">${esc(b.description)}</textarea>
+   <p class="row"><button class="btn" id="dlgSave">Save</button><button type="button" class="btn ghost" onclick="closeDlg()">Close</button></p></form>`);
+}
+async function uploadPhoto(id) {
+  const file = $('#bp').files[0]; if (!file) return;
+  const ext = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'}[file.type];
+  if (!ext) throw new Error('Choose a JPG, PNG or WebP image.');
+  if (file.size > 5 * 1024 * 1024) throw new Error('That image is over 5 MB. Choose a smaller one.');
+  const path = `boat-${id}-${Date.now()}.${ext}`;
+  const up = await sb.storage.from('boat-photos').upload(path, file, {contentType: file.type});
+  if (up.error) throw new Error(niceErr(up.error.message));
+  const url = sb.storage.from('boat-photos').getPublicUrl(path).data.publicUrl;
+  await q(sb.from('boats').update({photo_url: url}).eq('id', id));
+  boatById(id).photo_url = url; toast('Photo saved.'); boatDlg(id);
+}
+async function saveBoat(id) {
+  $('#dlgSave').disabled = true;
+  try {
+    await q(sb.from('boats').update({name: val('bn').trim(), rooms: num('br'), ac_available: chk('ba'), active: chk('bv'), description: val('bd').trim() || null}).eq('id', id));
+    closeDlg(); toast('Boat saved.'); await show('boats');
+  } catch (e) { $('#dlgSave').disabled = false; throw e; }
+}
+
+/* ---------- prices (admin) ---------- */
+let priceBoat = null;
+const PRICE_ROWS = [['full', 'boat', 'Full time, entire boat'], ['full', 'room', 'Full time, one room'], ['day', 'boat', 'Day cruise, entire boat'], ['day', 'room', 'Day cruise, one room']];
+async function vPrices() {
+  if (!boats.length) { setMain('<h2>Prices</h2><div class="card">Add a boat first.</div>'); return; }
+  if (!priceBoat || !boatById(priceBoat)) priceBoat = boats[0].id;
+  const b = boatById(priceBoat);
+  const rows = await q(sb.from('price_base').select('*').eq('boat_id', b.id));
+  const get = (t, s, a) => { const r = rows.find(x => x.trip_type === t && x.scope === s && x.ac === a); return r ? r.amount : ''; };
+  const body = PRICE_ROWS.map(([t, s, label]) => `<tr><td>${label}</td><td><input id="pr_${t}_${s}_0" type="number" min="0" value="${get(t, s, false)}" placeholder="0"></td>${b.ac_available ? `<td><input id="pr_${t}_${s}_1" type="number" min="0" value="${get(t, s, true)}" placeholder="0"></td>` : ''}</tr>`).join('');
+  setMain(`<h2>Prices</h2><div class="card"><label for="pb">Boat</label><select id="pb" onchange="run(pickPriceBoat,this.value)">${boats.map(x => opt(x.id, x.name, priceBoat)).join('')}</select>
+   <h3 style="margin-top:16px">Base prices (₹)</h3>
+   <p class="mut">Weekend, season and single-date changes are added on top of these (see Seasons &amp; settings). Leave blank or 0 if an option is not sold. Agents get ${settings.agent_discount_pct}% off automatically.</p>
+   <div class="wrap"><table><thead><tr><th>Option</th><th>Non-AC</th>${b.ac_available ? '<th>AC</th>' : ''}</tr></thead><tbody>${body}</tbody></table></div>
+   <p><button class="btn" id="priceSave" onclick="run(savePrices)">Save prices</button></p></div>
+   <div class="card"><h3>Check a price</h3><div class="row"><div><label for="ck_d">Date</label><input id="ck_d" type="date" value="${todayIST()}"></div>
+   <div><label for="ck_t">Trip</label><select id="ck_t">${opt('full', 'Full time', 'full')}${opt('day', 'Day cruise', 'full')}</select></div>
+   <div><label for="ck_s">Book</label><select id="ck_s">${opt('boat', 'Entire boat', 'boat')}${opt('room', 'One room', 'boat')}</select></div>
+   ${b.ac_available ? `<div><label for="ck_a">Cooling</label><select id="ck_a">${opt('0', 'Non-AC', '0')}${opt('1', 'AC', '0')}</select></div>` : ''}
+   <button class="btn ghost" onclick="run(checkPrice)">Check</button></div><p id="ck_out" class="big" aria-live="polite"></p></div>`);
+}
+async function pickPriceBoat(v) { priceBoat = Number(v); await show('prices'); }
+async function savePrices() {
+  const b = boatById(priceBoat); const out = [];
+  for (const [t, s] of PRICE_ROWS) for (const ac of (b.ac_available ? [false, true] : [false])) {
+    const raw = val(`pr_${t}_${s}_${ac ? 1 : 0}`); const n = raw === '' ? 0 : Number(raw);
+    if (!(n >= 0)) throw new Error('Prices must be numbers of 0 or more.');
+    out.push({boat_id: b.id, trip_type: t, scope: s, ac, amount: n});
+  }
+  await q(sb.from('price_base').upsert(out, {onConflict: 'boat_id,trip_type,scope,ac'}));
+  toast('Prices saved.');
+}
+async function checkPrice() {
+  const p = await q(sb.rpc('quote', {p_boat: priceBoat, p_scope: val('ck_s'), p_type: val('ck_t'), p_ac: val('ck_a') === '1', p_date: val('ck_d')}));
+  $('#ck_out').textContent = p === null ? 'Not for sale on this date' : money(p);
+}
+
+/* ---------- seasons & settings (admin) ---------- */
+async function vRules() {
+  const [seasons, dates] = await Promise.all([q(sb.from('seasons').select('*').order('from_date')), q(sb.from('date_overrides').select('*').order('on_date'))]);
+  const s = settings;
+  setMain(`<h2>Seasons &amp; settings</h2>
+  <div class="card"><h3>Settings</h3><form onsubmit="event.preventDefault();run(saveSettings)">
+   <div class="row"><div><label for="s_adv">Advance payment %</label><input id="s_adv" type="number" min="1" max="100" value="${s.advance_pct}"></div>
+   <div><label for="s_ag">Agent discount % off public price</label><input id="s_ag" type="number" min="0" max="90" value="${s.agent_discount_pct}"></div>
+   <div><label for="s_wk">Weekend price increase %</label><input id="s_wk" type="number" min="-90" value="${s.weekend_uplift_pct}"></div>
+   <div><label for="s_hold">Unpaid hold (minutes)</label><input id="s_hold" type="number" min="5" max="10080" value="${s.hold_minutes}"></div></div>
+   <p class="mut" style="margin-bottom:0">Weekend days</p><div class="row">${WEEKDAYS.map((d, i) => `<label class="chk" style="flex:0 0 auto;margin-right:12px"><input type="checkbox" id="wd${i}" ${s.weekend_days.includes(i) ? 'checked' : ''}>${d}</label>`).join('')}</div>
+   <p><button class="btn">Save settings</button></p></form></div>
+  <div class="card"><h3>Seasons</h3><p class="mut">A season replaces the weekend increase on its dates. Seasons cannot overlap. Use a negative number for an off-season discount.</p>
+   ${seasons.length ? `<div class="wrap"><table><tbody>${seasons.map(x => `<tr><td>${esc(x.label)}</td><td>${fmt(x.from_date)} to ${fmt(x.to_date)}</td><td>${x.uplift_pct > 0 ? '+' : ''}${x.uplift_pct}%</td><td><button class="btn sm red" onclick="run(delSeason,${x.id})">Remove</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="mut">No seasons yet.</p>'}
+   <form class="row" onsubmit="event.preventDefault();run(addSeason)"><div><label for="se_l">Name</label><input id="se_l" required></div><div><label for="se_f">From</label><input id="se_f" type="date" required></div><div><label for="se_t">To</label><input id="se_t" type="date" required></div><div><label for="se_p">Change %</label><input id="se_p" type="number" value="30" required></div><button class="btn">Add season</button></form></div>
+  <div class="card"><h3>Single-date prices</h3><p class="mut">For festivals and special days. These win over seasons and weekends.</p>
+   ${dates.length ? `<div class="wrap"><table><tbody>${dates.map(x => `<tr><td>${fmt(x.on_date)}</td><td>${esc(x.label)}</td><td>${x.uplift_pct > 0 ? '+' : ''}${x.uplift_pct}%</td><td><button class="btn sm red" onclick="run(delDate,'${x.on_date}')">Remove</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="mut">None yet.</p>'}
+   <form class="row" onsubmit="event.preventDefault();run(addDate)"><div><label for="dt_d">Date</label><input id="dt_d" type="date" required></div><div><label for="dt_l">Name (optional)</label><input id="dt_l"></div><div><label for="dt_p">Change %</label><input id="dt_p" type="number" value="50" required></div><button class="btn">Add date</button></form></div>`);
+}
+async function saveSettings() {
+  const wd = [0, 1, 2, 3, 4, 5, 6].filter(i => chk('wd' + i));
+  settings = await q(sb.from('settings').update({advance_pct: num('s_adv'), agent_discount_pct: num('s_ag'), weekend_uplift_pct: num('s_wk'), hold_minutes: num('s_hold'), weekend_days: wd}).eq('id', 1).select().single());
+  toast('Settings saved.');
+}
+async function addSeason() { await q(sb.from('seasons').insert({label: val('se_l').trim(), from_date: val('se_f'), to_date: val('se_t'), uplift_pct: num('se_p')})); toast('Season added.'); await show('rules'); }
+async function delSeason(id) { await q(sb.from('seasons').delete().eq('id', id)); await show('rules'); }
+async function addDate() { await q(sb.from('date_overrides').upsert({on_date: val('dt_d'), label: val('dt_l').trim() || null, uplift_pct: num('dt_p')})); toast('Date added.'); await show('rules'); }
+async function delDate(d) { await q(sb.from('date_overrides').delete().eq('on_date', d)); await show('rules'); }
+
+/* ---------- team (admin) ---------- */
+async function vTeam() {
+  const ps = await q(sb.from('profiles').select('*').order('created_at'));
+  setMain(`<h2>Team</h2><div class="card"><h3>Add a staff member or agent</h3>
+   <ol><li>Open your Supabase project, then <b>Authentication</b>, then <b>Users</b>, then <b>Add user</b>, then <b>Create new user</b>.</li>
+   <li>Enter their email and a password, and tick <b>Auto Confirm User</b>.</li>
+   <li>Come back here and refresh. They appear below as <i>pending</i>. Choose a role and save.</li></ol></div>
+   <div class="card wrap"><table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Active</th><th></th></tr></thead><tbody>${ps.map(p => {
+     const self = p.id === me.id;
+     return `<tr><td>${esc(p.email)}${self ? ' <small>(you)</small>' : ''}</td><td><input id="tn_${p.id}" value="${esc(p.full_name)}"></td>
+      <td><select id="tr_${p.id}" ${self ? 'disabled' : ''}>${['pending', 'admin', 'staff', 'agent'].map(r => opt(r, r, p.role)).join('')}</select></td>
+      <td><input type="checkbox" id="ta_${p.id}" ${p.active ? 'checked' : ''} ${self ? 'disabled' : ''} aria-label="Active"></td>
+      <td><button class="btn sm" onclick="run(saveUser,'${p.id}')">Save</button></td></tr>`; }).join('')}</tbody></table></div>`);
+}
+async function saveUser(id) {
+  const patch = {full_name: val('tn_' + id).trim()};
+  if (!document.getElementById('tr_' + id).disabled) { patch.role = val('tr_' + id); patch.active = chk('ta_' + id); }
+  await q(sb.from('profiles').update(patch).eq('id', id)); toast('Saved.');
+}
+
+/* ---------- reports (admin) ---------- */
+let repRange = null;
+async function vReports() {
+  if (!repRange) { const t = todayIST(); repRange = {from: t.slice(0, 8) + '01', to: addDays(t.slice(0, 8) + '01', 31).slice(0, 8) + '01'}; repRange.to = addDays(repRange.to, -1); }
+  await loadReport();
+}
+async function loadReport() {
+  const R = repRange; let all = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    const page = await q(sb.from('bookings').select('boat_id,total,paid,status,source,created_by_name,check_in').gte('check_in', R.from).lte('check_in', R.to).order('id').range(from, from + 999));
+    all = all.concat(page); if (page.length < 1000) break;
+  }
+  const live = all.filter(x => x.status === 'held' || x.status === 'confirmed');
+  const sum = (a, k) => a.reduce((t, x) => t + Number(x[k]), 0);
+  const group = (key) => { const m = {}; live.forEach(x => { const k = key(x); (m[k] = m[k] || []).push(x); }); return Object.entries(m).sort((a, b) => sum(b[1], 'total') - sum(a[1], 'total')); };
+  const tbl = (title, entries) => `<div class="card wrap"><h3>${title}</h3><table><thead><tr><th>Name</th><th>Bookings</th><th>Value</th><th>Received</th><th>Balance</th></tr></thead><tbody>${entries.map(([k, a]) => `<tr><td>${esc(k)}</td><td>${a.length}</td><td>${money(sum(a, 'total'))}</td><td>${money(sum(a, 'paid'))}</td><td>${money(sum(a, 'total') - sum(a, 'paid'))}</td></tr>`).join('') || '<tr><td colspan="5" class="mut">No bookings in this period.</td></tr>'}</tbody></table></div>`;
+  setMain(`<h2>Reports</h2><div class="card"><div class="row"><div><label for="r_f">Check-in from</label><input id="r_f" type="date" value="${R.from}"></div><div><label for="r_t">to</label><input id="r_t" type="date" value="${R.to}"></div><button class="btn" onclick="run(repApply)">Show</button></div></div>
+   <div class="grid"><div class="card"><div class="stat">${live.length}</div>active bookings</div><div class="card"><div class="stat">${money(sum(live, 'total'))}</div>booking value</div><div class="card"><div class="stat">${money(sum(live, 'paid'))}</div>received</div><div class="card"><div class="stat">${money(sum(live, 'total') - sum(live, 'paid'))}</div>balance to collect</div><div class="card"><div class="stat">${all.filter(x => x.status === 'cancelled').length}</div>cancelled</div></div>
+   <div style="height:16px"></div>${tbl('By boat', group(x => (boatById(x.boat_id) || {}).name || x.boat_id))}${tbl('By source', group(x => x.source))}${tbl('By agent', Object.entries(live.filter(x => x.source === 'agent').reduce((m, x) => { const k = x.created_by_name || 'Agent'; (m[k] = m[k] || []).push(x); return m; }, {})))}`);
+}
+async function repApply() { if (!val('r_f') || !val('r_t')) throw new Error('Choose both dates.'); repRange = {from: val('r_f'), to: val('r_t')}; await loadReport(); }
+
+boot();
+</script>
+</body>
+</html>

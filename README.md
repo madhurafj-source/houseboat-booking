@@ -1,1 +1,68 @@
-# houseboat-booking
+# Houseboat booking
+
+Booking system for a Kerala houseboat company.
+
+| Part | Where | Status |
+|---|---|---|
+| Clickable prototype (browser-only demo) | `index.html` | Done |
+| Office / admin site (admin, staff, agent logins) | `admin/index.html` | Done |
+| Database, rules and security | `supabase/` | Done and tested |
+| Guest booking website with online payment | – | Next stage |
+
+## What the office site does
+
+- **Admin:** boats (name, 1 to 15 rooms, AC yes/no, photo), base prices, weekend / season / single-date price changes, advance %, agent discount, team accounts, bookings, calendar, reports.
+- **Staff:** calendar, create bookings, edit guest details, record payments, cancel.
+- **Agent:** calendar, create bookings at the lower agent rate, see only their own bookings, ask the office to cancel.
+
+Booking rules are enforced in the database, so they cannot be bypassed from the website:
+
+- Any booking (full time or day cruise) on a date blocks the same slot for the whole day.
+- If any room is booked, the entire boat cannot be booked that date. If the entire boat is booked, no room can be booked.
+- Booking is for one night or one day cruise, priced by check-in date. Missing price means it cannot be booked.
+- Two people booking at the same moment: only one succeeds.
+
+## One-time setup (about 30 minutes)
+
+### 1. Create the database (Supabase, free plan)
+
+1. Sign up at supabase.com and click **New project**. Pick a name, set a database password (save it somewhere safe) and choose the **Mumbai (ap-south-1)** region.
+2. When the project is ready, open **SQL Editor** and click **New query**.
+3. On GitHub open `supabase/01_schema.sql`, click the **Copy raw file** button, paste into the editor and click **Run**. You should see "Success".
+4. Do the same with `supabase/02_storage.sql` (for boat photos).
+
+### 2. Create your admin login
+
+1. In Supabase open **Authentication**, then **Users**, then **Add user**, then **Create new user**.
+2. Enter your email and a strong password. Tick **Auto Confirm User**. Click **Create user**.
+3. Open `supabase/03_first_admin.sql`, replace `YOUR-EMAIL@example.com` with that email, paste into a new SQL query and **Run**.
+4. Recommended: **Authentication**, then **Sign In / Providers** (or **Settings**), and switch **off** "Allow new users to sign up". Staff and agents are added by you (see Team screen).
+
+### 3. Connect the site to the database
+
+1. In Supabase open **Project Settings**, then **API**.
+2. Copy the **Project URL** and the **anon public** key. The anon key is safe to publish. Never use the `service_role` key.
+3. On GitHub open `config.js`, click the pencil icon, paste the two values between the quotes, and click **Commit changes**.
+
+### 4. Open the office site
+
+After a minute, go to `https://YOUR-GITHUB-NAME.github.io/houseboat-booking/admin/` and sign in.
+
+Then, as admin:
+1. **Boats**: add your boats.
+2. **Prices**: set base prices for each boat.
+3. **Seasons & settings**: set the advance %, agent discount, weekend days, peak seasons and festival dates.
+4. **Team**: add staff and agents (the screen explains how).
+
+## Notes
+
+- Payments are recorded by hand for now (cash, UPI, bank transfer). Online payment with Razorpay comes with the guest booking site.
+- Cancelling frees the boat but does not calculate refunds. The refund policy will be added later.
+- Passwords are reset by the admin in Supabase (Authentication, Users).
+- The free Supabase plan is fine for testing. Check its current limits before going live with real guests.
+- Do not put passwords or secret keys in this repository.
+
+## Developer notes
+
+- `supabase/01_schema.sql`: tables, row-level security, and functions (`create_booking`, `record_payment`, `cancel_booking`, `availability`, `quote`, `occupancy`). The website never writes to the bookings table directly.
+- Tested against PostgreSQL 16 with PostgREST and the real `supabase-js` client in a headless browser.

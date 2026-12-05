@@ -1,0 +1,432 @@
+-- =====================================================================
+-- Houseboat booking: database schema, security rules and booking logic
+-- Run this whole file once in Supabase: SQL Editor > New query > Run.
+-- =====================================================================
+
+-- ---------- Settings (one row) ----------
+create table public.settings (
+  id int primary key default 1 check (id = 1),
+  advance_pct numeric not null default 50 check (advance_pct between 1 and 100),
+  agent_discount_pct numeric not null default 15 check (agent_discount_pct between 0 and 90),
+  weekend_uplift_pct numeric not null default 20 check (weekend_uplift_pct > -100),
+  weekend_days int[] not null default '{0,6}',      -- 0 = Sunday ... 6 = Saturday
+  hold_minutes int not null default 60 check (hold_minutes between 5 and 10080)
+);
+insert into public.settings default values;
+
+-- ---------- People who can log in ----------
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  full_name text,
+  role text not null default 'pending' check (role in ('pending','admin','staff','agent')),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, email, full_name)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email,'@',1)));
+  return new;
+end $$;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- The role of whoever is logged in (null if not logged in, inactive or pending)
+create function public.my_role() returns text
+language sql stable security definer set search_path = public as $$
+  select role from public.profiles where id = auth.uid() and active and role <> 'pending'
+$$;
+
+create function public.guard_profile_update() returns trigger
+language plpgsql as $$
+begin
+  if auth.uid() is not null and auth.uid() = old.id and old.role = 'admin'
+     and (new.role <> old.role or new.active <> old.active) then
+    raise exception 'You cannot remove your own admin access.';
+  end if;
+  return new;
+end $$;
+create trigger profile_guard before update on public.profiles
+  for each row execute function public.guard_profile_update();
+
+-- ---------- Boats ----------
+create table public.boats (
+  id bigint generated always as identity primary key,
+  name text not null check (length(trim(name)) > 0),
+  rooms int not null check (rooms between 1 and 15),
+  ac_available boolean not null default false,
+  active boolean not null default true,
+  photo_url text,
+  description text,
+  created_at timestamptz not null default now()
+);
+create unique index boats_name_uq on public.boats (lower(name));
+
+-- ---------- Prices ----------
+create table public.price_base (
+  boat_id bigint not null references public.boats(id) on delete cascade,
+  trip_type text not null check (trip_type in ('full','day')),
+  scope text not null check (scope in ('room','boat')),
+  ac boolean not null,
+  amount numeric not null check (amount >= 0),
+  primary key (boat_id, trip_type, scope, ac)
+);
+
+create table public.seasons (
+  id bigint generated always as identity primary key,
+  label text not null,
+  from_date date not null,
+  to_date date not null,
+  uplift_pct numeric not null check (uplift_pct > -100),
+  check (to_date >= from_date),
+  exclude using gist (daterange(from_date, to_date, '[]') with &&)
+);
+
+create table public.date_overrides (
+  on_date date primary key,
+  label text,
+  uplift_pct numeric not null check (uplift_pct > -100)
+);
+
+-- ---------- Bookings ----------
+create sequence public.booking_ref_seq start 1001;
+
+create table public.bookings (
+  id bigint generated always as identity primary key,
+  ref text not null unique,
+  boat_id bigint not null references public.boats(id),
+  scope text not null check (scope in ('room','boat')),
+  room_no int check (room_no >= 1),
+  trip_type text not null check (trip_type in ('full','day')),
+  ac boolean not null default false,
+  check_in date not null,
+  guest_name text not null,
+  phone text not null,
+  email text,
+  guests int not null check (guests >= 1),
+  food text not null check (food in ('veg','nonveg')),
+  decoration text not null default 'none' check (decoration in ('none','birthday','honeymoon','other')),
+  notes text,
+  total numeric not null check (total >= 0),
+  paid numeric not null default 0 check (paid >= 0 and paid <= total),
+  status text not null check (status in ('held','confirmed','cancelled','expired')),
+  hold_expires_at timestamptz,
+  source text not null check (source in ('online','admin','staff','agent')),
+  created_by uuid references auth.users(id),
+  created_by_name text,
+  cancel_requested boolean not null default false,
+  cancel_reason text,
+  cancelled_at timestamptz,
+  created_at timestamptz not null default now(),
+  check ((scope = 'boat' and room_no is null) or (scope = 'room' and room_no is not null))
+);
+-- Safety net: the same boat/room can never have two live bookings on one date
+create unique index bookings_live_slot on public.bookings (boat_id, check_in, coalesce(room_no, 0))
+  where status in ('held','confirmed');
+create index bookings_date_idx on public.bookings (check_in);
+create index bookings_creator_idx on public.bookings (created_by);
+
+create table public.payments (
+  id bigint generated always as identity primary key,
+  booking_id bigint not null references public.bookings(id),
+  amount numeric not null check (amount > 0),
+  method text not null check (method in ('cash','upi','bank_transfer','payment_link','card','other')),
+  recorded_by uuid references auth.users(id),
+  created_at timestamptz not null default now()
+);
+
+-- Do not let the room count be cut below a room that has an upcoming booking
+create function public.guard_boat_update() returns trigger language plpgsql as $$
+begin
+  if new.rooms < old.rooms and exists (
+      select 1 from public.bookings
+      where boat_id = old.id and status in ('held','confirmed')
+        and check_in >= (now() at time zone 'Asia/Kolkata')::date and room_no > new.rooms) then
+    raise exception 'Cannot reduce rooms: an upcoming booking uses a higher room number.';
+  end if;
+  return new;
+end $$;
+create trigger boat_guard before update on public.boats
+  for each row execute function public.guard_boat_update();
+
+-- =====================================================================
+-- Internal helpers (not callable from the website)
+-- =====================================================================
+create function public.today_ist() returns date language sql stable as $$
+  select (now() at time zone 'Asia/Kolkata')::date $$;
+
+create function public.expire_holds() returns void
+language sql security definer set search_path = public as $$
+  update public.bookings set status = 'expired'
+  where status = 'held' and hold_expires_at is not null and hold_expires_at < now();
+$$;
+
+-- Price for one option on one date. Most specific rule wins:
+-- single date > season > weekend > base price. Returns null when not for sale.
+create function public.calc_price(p_boat bigint, p_type text, p_scope text, p_ac boolean, p_date date, p_agent boolean)
+returns numeric language plpgsql stable security definer set search_path = public as $$
+declare
+  b public.boats%rowtype; s public.settings%rowtype;
+  base numeric; pct numeric := 0; v numeric; amt numeric;
+begin
+  select * into b from public.boats where id = p_boat;
+  if not found then return null; end if;
+  if p_ac and not b.ac_available then return null; end if;
+  select amount into base from public.price_base
+   where boat_id = p_boat and trip_type = p_type and scope = p_scope and ac = p_ac;
+  if base is null or base <= 0 then return null; end if;
+  select * into s from public.settings where id = 1;
+  if extract(dow from p_date)::int = any (s.weekend_days) then pct := s.weekend_uplift_pct; end if;
+  select uplift_pct into v from public.seasons where p_date between from_date and to_date;
+  if found then pct := v; end if;
+  select uplift_pct into v from public.date_overrides where on_date = p_date;
+  if found then pct := v; end if;
+  amt := base * (1 + pct / 100.0);
+  if p_agent then amt := amt * (1 - s.agent_discount_pct / 100.0); end if;
+  return round(amt);
+end $$;
+
+-- =====================================================================
+-- Functions the website calls
+-- =====================================================================
+
+-- Which rooms are free on a date, and is the entire boat free?
+create function public.availability(p_boat bigint, p_date date)
+returns table (whole_free boolean, free_rooms int[])
+language plpgsql security definer set search_path = public as $$
+declare n int; whole_taken boolean; taken int[];
+begin
+  perform public.expire_holds();
+  select rooms into n from public.boats where id = p_boat and active;
+  if n is null then return; end if;
+  select coalesce(bool_or(scope = 'boat'), false),
+         coalesce(array_agg(room_no) filter (where scope = 'room'), '{}')
+    into whole_taken, taken
+    from public.bookings
+   where boat_id = p_boat and check_in = p_date and status in ('held','confirmed');
+  whole_free := (not whole_taken) and cardinality(taken) = 0;
+  free_rooms := case when whole_taken then '{}'::int[]
+                else array(select g from generate_series(1, n) g where not (g = any (taken))) end;
+  return next;
+end $$;
+
+-- Price shown to the person asking: agents get the agent rate
+create function public.quote(p_boat bigint, p_scope text, p_type text, p_ac boolean, p_date date)
+returns numeric language plpgsql stable security definer set search_path = public as $$
+declare sc text := p_scope; n int;
+begin
+  select rooms into n from public.boats where id = p_boat;
+  if n = 1 then sc := 'boat'; end if;
+  return public.calc_price(p_boat, p_type, sc, p_ac, p_date, public.my_role() = 'agent');
+end $$;
+
+-- Which rooms are taken (no guest details), for calendars. Admin, staff and agents.
+create function public.occupancy(p_from date, p_to date)
+returns table (boat_id bigint, check_in date, scope text, room_no int, trip_type text, status text)
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is null then raise exception 'Please log in.'; end if;
+  perform public.expire_holds();
+  return query select b.boat_id, b.check_in, b.scope, b.room_no, b.trip_type, b.status
+    from public.bookings b
+   where b.check_in between p_from and p_to and b.status in ('held','confirmed');
+end $$;
+
+-- Create a booking (admin, staff or agent). Every rule is checked here.
+create function public.create_booking(
+  p_boat bigint, p_scope text, p_room int, p_type text, p_ac boolean, p_date date,
+  p_name text, p_phone text, p_email text, p_guests int, p_food text, p_decor text,
+  p_notes text, p_payment text, p_method text)
+returns public.bookings language plpgsql security definer set search_path = public as $$
+declare
+  r text := public.my_role();
+  b public.boats%rowtype; s public.settings%rowtype; bk public.bookings%rowtype;
+  sc text := p_scope; rm int := p_room; total numeric; paid numeric := 0;
+  st text; hold timestamptz;
+begin
+  if r is null or r not in ('admin','staff','agent') then
+    raise exception 'You do not have permission to create bookings.';
+  end if;
+  if sc not in ('room','boat') then raise exception 'Choose entire boat or single room.'; end if;
+  if p_type not in ('full','day') then raise exception 'Choose full time or day cruise.'; end if;
+  if p_food not in ('veg','nonveg') then raise exception 'Choose veg or non-veg.'; end if;
+  if coalesce(p_decor,'none') not in ('none','birthday','honeymoon','other') then raise exception 'Invalid decoration choice.'; end if;
+  if p_name is null or length(trim(p_name)) = 0 then raise exception 'Guest name is required.'; end if;
+  if p_phone is null or p_phone !~ '^[0-9+ -]{8,15}$' then raise exception 'Enter a valid phone number.'; end if;
+  if p_guests is null or p_guests < 1 then raise exception 'Number of guests must be at least 1.'; end if;
+  if p_payment not in ('full','advance','none') then raise exception 'Invalid payment option.'; end if;
+  if p_payment <> 'none' and coalesce(p_method,'') not in ('cash','upi','bank_transfer','payment_link','card','other') then
+    raise exception 'Choose how the payment was received.';
+  end if;
+  if p_date is null or (p_date < public.today_ist() and r <> 'admin') then
+    raise exception 'Choose today or a future date.';
+  end if;
+
+  -- Lock this boat so two people booking at the same moment are handled one after the other
+  select * into b from public.boats where id = p_boat for update;
+  if not found or not b.active then raise exception 'This boat is not available.'; end if;
+  perform public.expire_holds();
+
+  if b.rooms = 1 then sc := 'boat'; end if;
+  if sc = 'boat' then
+    rm := null;
+    if exists (select 1 from public.bookings
+                where boat_id = b.id and check_in = p_date and status in ('held','confirmed')) then
+      raise exception 'The entire boat is not available on this date because it, or one of its rooms, is already booked.';
+    end if;
+  else
+    if rm is null or rm < 1 or rm > b.rooms then raise exception 'Choose a valid room number.'; end if;
+    if exists (select 1 from public.bookings
+                where boat_id = b.id and check_in = p_date and status in ('held','confirmed') and scope = 'boat') then
+      raise exception 'The entire boat is already booked on this date.';
+    end if;
+    if exists (select 1 from public.bookings
+                where boat_id = b.id and check_in = p_date and status in ('held','confirmed') and room_no = rm) then
+      raise exception 'Room % is already booked on this date.', rm;
+    end if;
+  end if;
+  if p_ac and not b.ac_available then raise exception 'This boat does not have AC.'; end if;
+
+  total := public.calc_price(b.id, p_type, sc, p_ac, p_date, r = 'agent');
+  if total is null then raise exception 'No price has been set for this option and date, so it cannot be booked.'; end if;
+
+  select * into s from public.settings where id = 1;
+  if p_payment = 'full' then paid := total;
+  elsif p_payment = 'advance' then paid := round(total * s.advance_pct / 100.0);
+  end if;
+  if paid > 0 then st := 'confirmed'; else st := 'held'; hold := now() + make_interval(mins => s.hold_minutes); end if;
+
+  insert into public.bookings (ref, boat_id, scope, room_no, trip_type, ac, check_in, guest_name, phone, email,
+      guests, food, decoration, notes, total, paid, status, hold_expires_at, source, created_by, created_by_name)
+  values ('HB' || nextval('public.booking_ref_seq'), b.id, sc, rm, p_type, coalesce(p_ac,false), p_date,
+      trim(p_name), trim(p_phone), nullif(trim(coalesce(p_email,'')),''), p_guests, p_food, coalesce(p_decor,'none'),
+      nullif(trim(coalesce(p_notes,'')),''), total, paid, st, hold, r, auth.uid(),
+      (select coalesce(full_name, email) from public.profiles where id = auth.uid()))
+  returning * into bk;
+
+  if paid > 0 then
+    insert into public.payments (booking_id, amount, method, recorded_by) values (bk.id, paid, p_method, auth.uid());
+  end if;
+  return bk;
+end $$;
+
+-- Record a payment received later (for example the balance at boarding)
+create function public.record_payment(p_booking bigint, p_amount numeric, p_method text)
+returns public.bookings language plpgsql security definer set search_path = public as $$
+declare bk public.bookings%rowtype;
+begin
+  if public.my_role() not in ('admin','staff') then raise exception 'You do not have permission to record payments.'; end if;
+  if p_amount is null or p_amount <= 0 then raise exception 'Enter an amount above zero.'; end if;
+  if coalesce(p_method,'') not in ('cash','upi','bank_transfer','payment_link','card','other') then
+    raise exception 'Choose how the payment was received.'; end if;
+  perform public.expire_holds();
+  select * into bk from public.bookings where id = p_booking for update;
+  if not found then raise exception 'Booking not found.'; end if;
+  if bk.status not in ('held','confirmed') then
+    raise exception 'This booking is % and cannot take a payment.', bk.status; end if;
+  if bk.paid + p_amount > bk.total then raise exception 'That is more than the balance due (%).', bk.total - bk.paid; end if;
+  update public.bookings
+     set paid = paid + p_amount, status = 'confirmed', hold_expires_at = null
+   where id = bk.id returning * into bk;
+  insert into public.payments (booking_id, amount, method, recorded_by) values (bk.id, p_amount, p_method, auth.uid());
+  return bk;
+end $$;
+
+create function public.cancel_booking(p_booking bigint, p_reason text)
+returns public.bookings language plpgsql security definer set search_path = public as $$
+declare bk public.bookings%rowtype;
+begin
+  if public.my_role() not in ('admin','staff') then raise exception 'You do not have permission to cancel bookings.'; end if;
+  update public.bookings
+     set status = 'cancelled', cancelled_at = now(), cancel_reason = nullif(trim(coalesce(p_reason,'')),''), hold_expires_at = null
+   where id = p_booking and status in ('held','confirmed')
+   returning * into bk;
+  if not found then raise exception 'Booking not found or already closed.'; end if;
+  return bk;
+end $$;
+
+-- Agents cannot cancel; they can ask the office to
+create function public.request_cancel(p_booking bigint)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() <> 'agent' then raise exception 'Only agents use this.'; end if;
+  update public.bookings set cancel_requested = true
+   where id = p_booking and created_by = auth.uid() and status in ('held','confirmed');
+  if not found then raise exception 'Booking not found.'; end if;
+end $$;
+
+create function public.update_guest_details(p_booking bigint, p_name text, p_phone text, p_email text,
+  p_guests int, p_food text, p_decor text, p_notes text)
+returns public.bookings language plpgsql security definer set search_path = public as $$
+declare bk public.bookings%rowtype;
+begin
+  if public.my_role() not in ('admin','staff') then raise exception 'You do not have permission to edit bookings.'; end if;
+  if p_name is null or length(trim(p_name)) = 0 then raise exception 'Guest name is required.'; end if;
+  if p_phone is null or p_phone !~ '^[0-9+ -]{8,15}$' then raise exception 'Enter a valid phone number.'; end if;
+  if p_guests is null or p_guests < 1 then raise exception 'Number of guests must be at least 1.'; end if;
+  if p_food not in ('veg','nonveg') then raise exception 'Choose veg or non-veg.'; end if;
+  if p_decor not in ('none','birthday','honeymoon','other') then raise exception 'Invalid decoration choice.'; end if;
+  update public.bookings set guest_name = trim(p_name), phone = trim(p_phone),
+      email = nullif(trim(coalesce(p_email,'')),''), guests = p_guests, food = p_food,
+      decoration = p_decor, notes = nullif(trim(coalesce(p_notes,'')),'')
+   where id = p_booking returning * into bk;
+  if not found then raise exception 'Booking not found.'; end if;
+  return bk;
+end $$;
+
+-- =====================================================================
+-- Who can read and change what (Row Level Security)
+-- =====================================================================
+alter table public.settings enable row level security;
+alter table public.profiles enable row level security;
+alter table public.boats enable row level security;
+alter table public.price_base enable row level security;
+alter table public.seasons enable row level security;
+alter table public.date_overrides enable row level security;
+alter table public.bookings enable row level security;
+alter table public.payments enable row level security;
+
+create policy settings_read on public.settings for select to authenticated using (public.my_role() is not null);
+create policy settings_write on public.settings for update to authenticated using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+
+create policy profiles_self on public.profiles for select to authenticated using (id = auth.uid());
+create policy profiles_admin_read on public.profiles for select to authenticated using (public.my_role() = 'admin');
+create policy profiles_admin_write on public.profiles for update to authenticated using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+
+create policy boats_read on public.boats for select to anon, authenticated using (true);
+create policy boats_admin_ins on public.boats for insert to authenticated with check (public.my_role() = 'admin');
+create policy boats_admin_upd on public.boats for update to authenticated using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+
+create policy price_read on public.price_base for select to authenticated using (public.my_role() in ('admin','staff'));
+create policy price_write on public.price_base for all to authenticated using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+create policy seasons_read on public.seasons for select to authenticated using (public.my_role() in ('admin','staff'));
+create policy seasons_write on public.seasons for all to authenticated using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+create policy dates_read on public.date_overrides for select to authenticated using (public.my_role() in ('admin','staff'));
+create policy dates_write on public.date_overrides for all to authenticated using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+
+create policy bookings_staff_read on public.bookings for select to authenticated using (public.my_role() in ('admin','staff'));
+create policy bookings_agent_read on public.bookings for select to authenticated using (public.my_role() = 'agent' and created_by = auth.uid());
+create policy payments_read on public.payments for select to authenticated using (public.my_role() in ('admin','staff'));
+
+-- Bookings and payments can only be changed through the functions above
+revoke insert, update, delete, truncate on public.bookings, public.payments from anon, authenticated;
+revoke all on public.bookings, public.payments from anon;
+revoke all on public.settings, public.profiles, public.price_base, public.seasons, public.date_overrides, public.boats from anon;
+grant select on public.boats to anon;
+revoke delete, truncate on public.boats, public.profiles, public.settings from authenticated;
+revoke insert on public.profiles, public.settings from authenticated;
+
+-- Function permissions
+revoke execute on all functions in schema public from public, anon, authenticated;
+grant execute on function public.my_role() to authenticated;
+grant execute on function public.availability(bigint, date) to anon, authenticated;
+grant execute on function public.quote(bigint, text, text, boolean, date) to anon, authenticated;
+grant execute on function public.occupancy(date, date) to authenticated;
+grant execute on function public.create_booking(bigint, text, int, text, boolean, date, text, text, text, int, text, text, text, text, text) to authenticated;
+grant execute on function public.record_payment(bigint, numeric, text) to authenticated;
+grant execute on function public.cancel_booking(bigint, text) to authenticated;
+grant execute on function public.request_cancel(bigint) to authenticated;
+grant execute on function public.update_guest_details(bigint, text, text, text, int, text, text, text) to authenticated;
