@@ -102,6 +102,7 @@ If you set up the database before an update was added, run the update file once 
 - `supabase/08_agent_mrp.sql`: agents see the customer price (MRP) next to their agent price. Bookings remember both.
 - `supabase/09_checkin_notes.sql`: check-in and check-out buttons, and office notes on each booking.
 - `supabase/10_guest_site.sql`: the guest website (online booking, Razorpay payment, enquiries). See "Turn on the guest website".
+- `supabase/11_room_fill.sql`: single rooms go to a partly booked boat first (turn it on or off in the office site under Seasons & settings).
 
 ## Notes
 

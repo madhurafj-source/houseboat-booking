@@ -49,6 +49,7 @@ th{font-weight:600;color:var(--mut);white-space:nowrap}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;max-width:90vw;padding:12px 18px;border-radius:8px;color:#fff;z-index:50;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 .toast.good{background:var(--ok)}.toast.bad{background:var(--warn)}
 .msg{padding:10px 12px;border-radius:6px;margin:10px 0;background:#f6d9d3;color:#7a2417}
+.msg.warn{background:#fbf1d3;color:#5c4308}
 .msg.good{background:#cfe8d9;color:#0f4a2c}
 .big{font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:1.9rem;font-weight:700}
 dialog{border:1px solid var(--line);border-radius:10px;padding:20px;max-width:460px;width:92vw;background:var(--card);color:var(--ink)}
@@ -71,6 +72,53 @@ dialog::backdrop{background:rgba(5,25,28,.55)}
 .noimg{height:130px;border-radius:6px;background:#cfe0da;display:flex;align-items:center;justify-content:center;color:var(--mut);margin-bottom:10px;font-size:.9rem}
 .stat{font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:1.6rem;font-weight:700}
 @media (max-width:600px){main{padding:12px}.big{font-size:1.5rem}}
+
+/* ---------- phones and small tablets ---------- */
+@media (max-width:700px){
+  body{font-size:16px}
+  header.top{padding:10px 14px;gap:6px 12px}
+  header.top .brand{font-size:1.1rem}
+  header.top .who{font-size:.85rem;gap:8px;flex-wrap:wrap}
+  nav.tabs{position:sticky;top:0;z-index:20;padding:0 6px;box-shadow:0 2px 6px rgba(11,46,51,.08);-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  nav.tabs::-webkit-scrollbar{display:none}
+  nav.tabs button{padding:0 14px;min-height:50px;font-size:1rem}
+  main{padding:12px 12px 90px}
+  h2{font-size:1.25rem}
+  .card{padding:14px;border-radius:12px}
+  .grid{grid-template-columns:1fr}
+  input,select,textarea{font-size:16px;min-height:46px;padding:10px 12px}
+  textarea{min-height:90px}
+  input[type=checkbox]{width:22px;height:22px;min-height:0}
+  label.chk{min-height:44px}
+  .btn{min-height:46px;padding:11px 18px}
+  .btn.sm{min-height:40px;padding:8px 14px;font-size:.9rem}
+  .row{gap:8px}
+  .row>*{flex:1 1 100%;min-width:0}
+  .row>.btn{flex:1 1 100%}
+  .row>.btn.ghost{flex:1 1 28%;padding-left:6px;padding-right:6px}
+  .legend span{margin:0 6px 6px 0}
+  dialog{width:96vw;max-width:96vw;max-height:92vh;overflow:auto;padding:16px}
+  .toast{left:12px;right:12px;transform:none;bottom:12px;max-width:none;text-align:center}
+  #tip{display:none}
+  /* calendar: bigger touch cells, boat name stays in view while you scroll across days */
+  .cal td,.cal th{padding:3px}
+  .cal td.boat,.cal th.boat{min-width:104px;max-width:120px;white-space:normal;box-shadow:2px 0 4px rgba(0,0,0,.08);z-index:2}
+  .cal button{min-width:76px;min-height:52px;font-size:.82rem}
+  /* tables as cards */
+  .card.wrap{overflow:visible}
+  table.stack,table.stack tbody,table.stack tr,table.stack td{display:block;width:100%}
+  table.stack thead{display:none}
+  table.stack tr{background:#fff;border:1px solid var(--line);border-radius:10px;margin:0 0 12px;padding:4px 12px}
+  table.stack td{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;text-align:right;border:0;border-bottom:1px dashed #dbe6e1;padding:8px 0;word-break:break-word}
+  table.stack td:last-child{border-bottom:0}
+  table.stack td::before{content:attr(data-l);flex:0 0 36%;text-align:left;font-weight:600;color:var(--mut);font-size:.85rem}
+  table.stack td[data-l=""]::before{display:none}
+  table.stack td[data-l=""]{justify-content:flex-start;flex-wrap:wrap;gap:8px}
+  table.stack td:empty{display:none}
+  .pt td.n{padding-left:12px}
+  .big{font-size:1.5rem}
+}
+@media (max-width:360px){header.top .brand{font-size:1rem}.cal button{min-width:68px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -134,7 +182,17 @@ const num = id => Number(val(id));
 const chk = id => { const e = document.getElementById(id); return !!(e && e.checked); };
 const opt = (v, label, cur) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(label)}</option>`;
 const stateOpts = cur => `<option value="">Not given</option><optgroup label="States">${STATES.map(x => opt(x, x, cur || '')).join('')}</optgroup><optgroup label="Union territories">${UTS.map(x => opt(x, x, cur || '')).join('')}</optgroup><optgroup label="Other">${opt('Outside India', 'Outside India', cur || '')}</optgroup>`;
-const setMain = html => { $('#main').innerHTML = html; };
+const setMain = html => { $('#main').innerHTML = html; stackTables(); };
+// Phones: wide tables become one card per row. Each cell gets its column name from the table header.
+function stackTables() {
+  document.querySelectorAll('#main table').forEach(t => {
+    if (t.classList.contains('cal') || t.classList.contains('pt') || t.closest('#tip')) return;
+    const heads = [...t.querySelectorAll('thead th')].map(h => h.textContent.trim());
+    if (heads.length < 4) return;
+    t.classList.add('stack');
+    t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => td.setAttribute('data-l', heads[i] || '')));
+  });
+}
 
 /* ---------- start ---------- */
 async function boot() {
@@ -231,7 +289,7 @@ async function vCal() {
     <button class="btn ghost" onclick="run(calGo,'${addDays(calFrom, 14)}')">Next 14 days</button></div>
     <p class="legend"><span style="background:var(--free)">Free</span><span style="background:var(--part)">Some rooms booked</span><span style="background:var(--full)">Not available</span></p>
     <div class="wrap"><table class="cal"><thead><tr><th class="boat" scope="col">Boat</th>${head}</tr></thead><tbody>${rows || '<tr><td>No boats yet.</td></tr>'}</tbody></table></div>
-    <small>Select a cell to start a booking for that boat and date. Hold the mouse over a cell to see its prices; booked cells show the price that was charged.</small></div>`);
+    <small>Select a cell to start a booking for that boat and date. On a computer, hold the mouse over a cell to see its prices; booked cells show the price that was charged. On a phone, the price shows on the booking page.</small></div>`);
 }
 function hideTip() { $('#tip').hidden = true; }
 function showTip(td) {
@@ -262,6 +320,7 @@ function initForm(boatId, date) {
   f = {boatId: boatId || (act[0] && act[0].id), date: date || todayIST(), scope: 'boat', room: 1, type: 'full', ac: false,
        name: '', phone: '', email: '', state: '', dob: '', anniv: '', guests: 2, food: 'veg', decor: 'none', notes: '', pay: 'advance', method: 'cash'};
 }
+let fillOther = null;
 async function refreshQuote() {
   const my = ++qseq; const b = boatById(f.boatId);
   if (!b || !f.date) { av = null; qt = null; qmrp = null; return; }
@@ -270,6 +329,8 @@ async function refreshQuote() {
   const a = await q(sb.rpc('availability', {p_boat: b.id, p_date: f.date}));
   if (my !== qseq) return;
   av = a[0] || {whole_free: false, free_rooms: []};
+  fillOther = null;
+  if (f.scope === 'room' && b.rooms > 1) { try { fillOther = await q(sb.rpc('fill_other_boat', {p_boat: b.id, p_date: f.date})); } catch (e) { fillOther = null; } }
   if (f.scope === 'room' && !av.free_rooms.includes(Number(f.room))) f.room = av.free_rooms[0] || 1;
   const p = await q(sb.rpc('quote', {p_boat: b.id, p_scope: f.scope, p_type: f.type, p_ac: f.ac, p_date: f.date}));
   const pm = me.role === 'agent' ? await q(sb.rpc('quote_mrp', {p_boat: b.id, p_scope: f.scope, p_type: f.type, p_ac: f.ac, p_date: f.date})) : p;
@@ -294,6 +355,7 @@ function drawNew() {
   else if (f.scope === 'boat' && av && !av.whole_free) issue = rooms.length ? 'The entire boat is not available on this date because a room is already booked.' : 'This boat is fully booked on this date.';
   else if (f.scope === 'room' && av && !rooms.length) issue = 'No rooms are free on this date.';
   else if (qt === null || qt === undefined) issue = 'No price has been set for this option and date, so it cannot be booked.';
+  const fillWarn = fillOther && f.scope === 'room' ? `<div class="msg warn" role="status"><b>${esc(fillOther)} already has a room booked on this date.</b> Fill that boat first, then use this one. You can still go ahead if there is a reason.</div>` : '';
   const adv = Math.round((qt || 0) * settings.advance_pct / 100);
   const payOpts = `${opt('advance', `Advance ${settings.advance_pct}% (${money(adv)})`, f.pay)}${opt('full', `Paid in full (${money(qt || 0)})`, f.pay)}${opt('none', `Not paid. Hold for ${settings.hold_minutes} minutes`, f.pay)}`;
   setMain(`<h2>New booking</h2>
@@ -320,6 +382,7 @@ function drawNew() {
     <label for="f_notes">Notes</label><input id="f_notes" value="${esc(f.notes)}" oninput="f.notes=this.value">
    </div>
    <div class="card"><h3>Price and payment</h3>
+    ${fillWarn}
     ${issue ? `<div class="msg" role="alert">${esc(issue)}</div>` : `${me.role === 'agent' ? `<table class="pt"><tbody><tr><td>Customer price (MRP)</td><td class="n">${money(qmrp)}</td></tr><tr><td><b>Your agent price</b></td><td class="n"><b>${money(qt)}</b></td></tr><tr><td>Your margin</td><td class="n">${money((qmrp || 0) - (qt || 0))}</td></tr></tbody></table><small>Prices for ${fmt(f.date)}. The guest is charged the customer price; you pay the agent price.</small>` : `<div class="big">${money(qt)}</div><small>Price for ${fmt(f.date)}.</small>`}
     <label for="f_pay">Payment</label><select id="f_pay" onchange="f.pay=this.value;drawNew()">${payOpts}</select>
     ${f.pay !== 'none' ? `<label for="f_method">Received by</label><select id="f_method" onchange="f.method=this.value">${opt('cash', 'Cash', f.method)}${opt('upi', 'UPI', f.method)}${opt('bank_transfer', 'Bank transfer', f.method)}${opt('payment_link', 'Payment link', f.method)}${opt('card', 'Card', f.method)}${opt('other', 'Other', f.method)}</select>` : ''}
@@ -579,6 +642,8 @@ async function vRules() {
    <div><label for="s_ag">Agent discount % off public price</label><input id="s_ag" type="number" min="0" max="90" value="${s.agent_discount_pct}"></div>
    <div><label for="s_wk">Weekend price increase %</label><input id="s_wk" type="number" min="-90" value="${s.weekend_uplift_pct}"></div>
    <div><label for="s_hold">Unpaid hold (minutes)</label><input id="s_hold" type="number" min="5" max="10080" value="${s.hold_minutes}"></div></div>
+   <label class="chk" style="margin:6px 0 14px"><input type="checkbox" id="s_fill" ${s.fill_rooms_first !== false ? 'checked' : ''}> Fill partly booked boats first for single rooms</label>
+   <p class="hint mut" style="margin-top:-8px">When on, a guest on the website can book a single room only on a boat that already has a room booked that day. Office logins see a warning but can still book.</p>
    <p class="mut" style="margin-bottom:0">Weekend days</p><div class="row">${WEEKDAYS.map((d, i) => `<label class="chk" style="flex:0 0 auto;margin-right:12px"><input type="checkbox" id="wd${i}" ${s.weekend_days.includes(i) ? 'checked' : ''}>${d}</label>`).join('')}</div>
    <p><button class="btn">Save settings</button></p></form></div>
   <div class="card"><h3>Seasons</h3><p class="mut">A season replaces the weekend increase on its dates. Seasons cannot overlap. Use a negative number for an off-season discount.</p>
@@ -590,7 +655,7 @@ async function vRules() {
 }
 async function saveSettings() {
   const wd = [0, 1, 2, 3, 4, 5, 6].filter(i => chk('wd' + i));
-  settings = await q(sb.from('settings').update({advance_pct: num('s_adv'), agent_discount_pct: num('s_ag'), weekend_uplift_pct: num('s_wk'), hold_minutes: num('s_hold'), weekend_days: wd}).eq('id', 1).select().single());
+  settings = await q(sb.from('settings').update({advance_pct: num('s_adv'), agent_discount_pct: num('s_ag'), weekend_uplift_pct: num('s_wk'), hold_minutes: num('s_hold'), fill_rooms_first: chk('s_fill'), weekend_days: wd}).eq('id', 1).select().single());
   toast('Settings saved.');
 }
 async function addSeason() { await q(sb.from('seasons').insert({label: val('se_l').trim(), from_date: val('se_f'), to_date: val('se_t'), uplift_pct: num('se_p')})); toast('Season added.'); await show('rules'); }

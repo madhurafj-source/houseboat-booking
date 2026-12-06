@@ -10,7 +10,8 @@ create table public.settings (
   agent_discount_pct numeric not null default 15 check (agent_discount_pct between 0 and 90),
   weekend_uplift_pct numeric not null default 20 check (weekend_uplift_pct > -100),
   weekend_days int[] not null default '{0,6}',      -- 0 = Sunday ... 6 = Saturday
-  hold_minutes int not null default 60 check (hold_minutes between 5 and 10080)
+  hold_minutes int not null default 60 check (hold_minutes between 5 and 10080),
+  fill_rooms_first boolean not null default true    -- single rooms go to a boat that already has a room booked that day
 );
 insert into public.settings default values;
 
@@ -630,10 +631,32 @@ language sql stable security definer set search_path = public as $$
    where b.active group by b.id;
 $$;
 
+-- Single rooms: should this date's room go to another boat first? Returns that boat's name, or null.
+-- Applies when this boat has nothing booked that day, and another boat already has some (but not all) rooms booked.
+create function public.fill_other_boat(p_boat bigint, p_date date)
+returns text language sql stable security definer set search_path = public as $$
+  select o.name
+    from public.boats o
+    cross join lateral (
+      select count(*) filter (where k.scope = 'room') as rooms_taken, coalesce(bool_or(k.scope = 'boat'), false) as whole
+        from public.bookings k
+       where k.boat_id = o.id and k.check_in = p_date
+         and (k.status = 'confirmed' or (k.status = 'held' and k.hold_expires_at > now()))
+    ) x
+   where (select fill_rooms_first from public.settings where id = 1)
+     and o.active and o.rooms > 1 and o.id <> p_boat
+     and (select rooms > 1 from public.boats where id = p_boat)
+     and not x.whole and x.rooms_taken between 1 and o.rooms - 1
+     and not exists (select 1 from public.bookings k where k.boat_id = p_boat and k.check_in = p_date
+                       and (k.status = 'confirmed' or (k.status = 'held' and k.hold_expires_at > now())))
+   order by x.rooms_taken desc, o.id
+   limit 1;
+$$;
+
 -- One boat, one date range: who is free and what every option costs (customer prices).
 -- Price keys look like full_boat_non, full_room_ac, day_boat_non
 create function public.boat_month(p_boat bigint, p_from date, p_to date)
-returns table (on_date date, whole_free boolean, free_rooms int, prices jsonb)
+returns table (on_date date, whole_free boolean, free_rooms int, fill_other boolean, prices jsonb)
 language plpgsql stable security definer set search_path = public as $$
 declare n int; ac boolean;
 begin
@@ -644,6 +667,7 @@ begin
     select g.dd::date,
            (not x.boat_taken) and x.rooms_taken = 0,
            case when x.boat_taken then 0 else n - x.rooms_taken end,
+           public.fill_other_boat(p_boat, g.dd::date) is not null,
            jsonb_strip_nulls(jsonb_build_object(
              'full_boat_non', public.calc_price(p_boat, 'full', 'boat', false, g.dd::date, false),
              'day_boat_non',  public.calc_price(p_boat, 'day',  'boat', false, g.dd::date, false),
@@ -756,6 +780,9 @@ begin
                          and x.status in ('held','confirmed') and x.room_no = g)
      order by g limit 1;
     if rm is null then raise exception 'No room is free on that date.'; end if;
+    if public.fill_other_boat(b.id, p_date) is not null then
+      raise exception 'Single rooms on that date are being booked on % first. Please choose that boat or another date.', public.fill_other_boat(b.id, p_date);
+    end if;
   end if;
 
   price := public.calc_price(b.id, p_type, sc, p_ac, p_date, false);
@@ -830,6 +857,7 @@ grant execute on function public.add_booking_note(bigint, text) to authenticated
 grant execute on function public.public_settings() to anon, authenticated;
 grant execute on function public.boat_from_prices() to anon, authenticated;
 grant execute on function public.boat_month(bigint, date, date) to anon, authenticated;
+grant execute on function public.fill_other_boat(bigint, date) to authenticated;
 grant execute on function public.lookup_booking(text, text) to anon, authenticated;
 grant execute on function public.submit_enquiry(text, text, text, text, text, date, int, text) to anon, authenticated;
 grant execute on function public.set_enquiry_status(bigint, text) to authenticated;

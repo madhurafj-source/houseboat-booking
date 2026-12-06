@@ -44,6 +44,7 @@
     return monthCache[k];
   }
   const priceKey = (trip, scope, ac) => `${trip}_${scope}_${ac ? 'ac' : 'non'}`;
+  const roomOpen = (d) => !!d && d.free_rooms > 0 && !d.fill_other;   // rooms are filled boat by boat: a partly booked boat first
   const dayState = (d, rooms) => (d.whole_free ? 'free' : d.free_rooms > 0 ? 'part' : 'booked');
 
   // ---------- page frame ----------
@@ -132,11 +133,12 @@
     let status = '';
     if (ctx.date) {
       const d = (ctx.days || [])[0];
-      const free = d && (ctx.scope === 'boat' ? d.whole_free : d.free_rooms > 0);
+      const free = d && (ctx.scope === 'boat' ? d.whole_free : roomOpen(d));
       const p = d && d.prices ? d.prices[priceKey(ctx.trip, ctx.scope, false)] : null;
       const pa = d && d.prices && b.ac_available ? d.prices[priceKey(ctx.trip, ctx.scope, true)] : null;
       status = !d ? '' : !p ? `<p class="ribbon-note"><b>Not sold as ${ctx.trip === 'day' ? 'a day cruise' : 'an overnight stay'}${ctx.scope === 'room' ? ' by the room' : ''}.</b></p>`
         : free ? `<p class="meta" style="color:var(--paddy)"><b>Free on ${fmtDate(ctx.date)}</b>${ctx.scope === 'room' ? ` · ${d.free_rooms} room${d.free_rooms > 1 ? 's' : ''} left` : ''}</p>`
+        : ctx.scope === 'room' && d.fill_other && d.free_rooms > 0 ? `<p class="meta" style="color:var(--stop)"><b>Single rooms on ${fmtDate(ctx.date)} go to another boat first</b></p>`
         : `<p class="meta" style="color:var(--stop)"><b>Not available on ${fmtDate(ctx.date)}</b></p>`;
       ctx.price = p ? { p, pa, free } : null;
     }
@@ -158,8 +160,8 @@
       let list = boats.filter((b) => (!acOnly || b.ac_available) && (scope !== 'room' || b.rooms > 1));
       const dayRows = await Promise.all(list.map((b) => (date ? boatDays(b.id, date, date) : boatDays(b.id, today(), addDays(today(), 13))).catch(() => [])));
       let items = list.map((b, i) => ({ b, days: dayRows[i] }));
-      if (date) items.sort((x, y) => { const a = x.days[0] && (scope === 'boat' ? x.days[0].whole_free : x.days[0].free_rooms > 0) ? 0 : 1, c = y.days[0] && (scope === 'boat' ? y.days[0].whole_free : y.days[0].free_rooms > 0) ? 0 : 1; return a - c; });
-      const free = date ? items.filter((x) => x.days[0] && (scope === 'boat' ? x.days[0].whole_free : x.days[0].free_rooms > 0)).length : null;
+      if (date) items.sort((x, y) => { const a = x.days[0] && (scope === 'boat' ? x.days[0].whole_free : roomOpen(x.days[0])) ? 0 : 1, c = y.days[0] && (scope === 'boat' ? y.days[0].whole_free : roomOpen(y.days[0])) ? 0 : 1; return a - c; });
+      const free = date ? items.filter((x) => x.days[0] && (scope === 'boat' ? x.days[0].whole_free : roomOpen(x.days[0]))).length : null;
       render('Boats', `<section class="tight"><div class="wrap"><h1>Boats</h1>
         <form class="chips" onsubmit="G.filter(event)" style="align-items:flex-end">
           <div><label for="bd">Date</label><input id="bd" type="date" min="${firstBookable()}" value="${date}"></div>
@@ -212,7 +214,7 @@
     const x = days.find((z) => z.on_date === d);
     if (!x) return { ok: false, price: null, state: 'booked' };
     const price = x.prices ? x.prices[priceKey(B.trip, B.scope, B.ac)] : null;
-    const free = B.scope === 'boat' ? x.whole_free : x.free_rooms > 0;
+    const free = B.scope === 'boat' ? x.whole_free : roomOpen(x);
     let state = dayState(x);
     if (B.scope === 'room' && state === 'free') state = 'free';
     return { ok: d >= firstBookable() && free && price != null, price, state, free, left: x.free_rooms };
@@ -380,7 +382,7 @@
     },
     set(name, v) {
       if (name === 'trip') B.trip = v; else if (name === 'scope') B.scope = v; else if (name === 'ac') B.ac = v === 'ac';
-      if (B.date) { const d = (B.dayData || []).find((z) => z.on_date === B.date), ok = d && d.prices && d.prices[priceKey(B.trip, B.scope, B.ac)] != null && (B.scope === 'boat' ? d.whole_free : d.free_rooms > 0); if (!ok) B.date = ''; }
+      if (B.date) { const d = (B.dayData || []).find((z) => z.on_date === B.date), ok = d && d.prices && d.prices[priceKey(B.trip, B.scope, B.ac)] != null && (B.scope === 'boat' ? d.whole_free : roomOpen(d)); if (!ok) B.date = ''; }
       drawPanel(`input[name="${name}"]:checked`);
     },
     guests(v) { B.guests = Math.max(1, Math.min(60, parseInt(v, 10) || 1)); },
